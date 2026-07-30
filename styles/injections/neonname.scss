@@ -13,17 +13,19 @@
       align-items: center;
 
       .neon-name-text {
-        font-family: 'Neonderthaw', serif !important;
+        font-family: var(--sr3e-ui-font-family) !important;
         font-size: 5rem;
-        color: var(--neon-name-color, var(--accent-color));
-        text-shadow: 0 0 10px blueviolet, 0 0 20px #ff0033, 0 0 40px blue;
-        animation: glow 1.5s infinite alternate;
+        letter-spacing: 0.02em;
+        color: rgba(0, 255, 200, 0.9);
+        text-shadow: none;
+        animation: none;
       }
 
       .malfunc {
-        color: var(--neon-name-color, var(--accent-color));
-        text-shadow: 0 0 10px blueviolet, 0 0 20px #ff0033, 0 0 40px blue;
-        animation: flicker 3.5s infinite alternate;
+        color: rgba(0, 255, 200, 0.9);
+        text-shadow: none;
+        animation: none;
+        opacity: 1;
       }
 
       .malfunc:nth-child(2) { animation-delay: 0s; }
@@ -32,6 +34,20 @@
       .malfunc:nth-child(10) { animation-delay: 1.2s; }
       .malfunc:nth-child(14) { animation-delay: 1.8s; }
       .malfunc:nth-child(21) { animation-delay: 1.8s; }
+    }
+  }
+
+  :root.sr3e-enable-neon-name-glow & {
+    .neon-name-position .neon-name {
+      .neon-name-text {
+        text-shadow: 0 0 10px blueviolet, 0 0 20px #ff0033, 0 0 40px blue;
+        animation: glow 1.5s infinite alternate;
+      }
+
+      .malfunc {
+        text-shadow: 0 0 10px blueviolet, 0 0 20px #ff0033, 0 0 40px blue;
+        animation: flicker 3.5s infinite alternate;
+      }
     }
   }
 

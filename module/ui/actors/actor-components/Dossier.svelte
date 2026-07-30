@@ -4,6 +4,7 @@ import { localize } from "../../../services/utilities";
 import type { IStoreManager } from "../../../utilities/IStoreManager";
 import { StoreManager } from "../../../utilities/StoreManager.svelte";
 import Foldout from "./Foldout.svelte";
+import Switch from "../../common-components/Switch.svelte";
 import SkillsActive from "./skills/SkillsActive.svelte";
 import SkillsKnowledge from "./skills/SkillsKnowledge.svelte";
 import SkillsLanguage from "./skills/SkillsLanguage.svelte";
@@ -20,6 +21,7 @@ let { actor: _actor }: { actor: Actor } = $props();
 const actor = untrack(() => _actor);
 const storeManager: IStoreManager = StoreManager.Instance as IStoreManager;
 const activeTabStore = storeManager.GetFlagStore<DossierTab>(actor, DOSSIER_TAB_FLAG, "active");
+const rowViewStore = storeManager.GetFlagStore<boolean>(actor, "dossierRowView", false);
 const magic = storeManager.GetSimpleStatROStore(actor, "attributes.magic");
 const isBurnedOut = storeManager.GetRWStore<boolean>(actor, "attributes.isBurnedOut");
 storeManager.Subscribe(actor);
@@ -38,6 +40,7 @@ let transactionItems = $state<Item[]>([]);
 let magicItems = $state<Item[]>([]);
 let cyberdeckItems = $state<Item[]>([]);
 let matrixProgramItems = $state<Item[]>([]);
+let isRowView = $state($rowViewStore);
 
 function rebuildDossierItems() {
    const items = [...((actor as any).items ?? [])];
@@ -98,6 +101,14 @@ const hasMatrixTab = $derived(hasCyberdeck || matrixProgramItems.length > 0);
 const hasAugmentationsTab = $derived(augmentationItems.length > 0);
 
 $effect(() => {
+   isRowView = $rowViewStore;
+});
+
+$effect(() => {
+   rowViewStore.set(isRowView);
+});
+
+$effect(() => {
    if (!isDossierTab($activeTabStore)) $activeTabStore = "active";
    if (!isAwakened && $activeTabStore === "grimoire") $activeTabStore = "active";
    if (!hasMatrixTab && $activeTabStore === "matrix") $activeTabStore = "active";
@@ -106,8 +117,12 @@ $effect(() => {
 </script>
 
 <Foldout label="Dossier">
-   <div class="skills-component">
+   <div class="skills-component" class:dossier-row-view={isRowView}>
       <div class="skills-register">
+         <div class="dossier-view-toggle" title="Rows View">
+            <span>Rows</span>
+            <Switch bind:checked={isRowView} ariaLabel="Rows view" />
+         </div>
          <button
             type="button"
             class="skills-register-tab"
@@ -178,21 +193,21 @@ $effect(() => {
       <div class="skills-content">
          <div class="skills-content-inner">
             {#if $activeTabStore === "active"}
-               <SkillsActive {actor} skills={activeSkills} />
+               <SkillsActive {actor} skills={activeSkills} rowView={isRowView} />
             {:else if $activeTabStore === "knowledge"}
-               <SkillsKnowledge {actor} skills={knowledgeSkills} />
+               <SkillsKnowledge {actor} skills={knowledgeSkills} rowView={isRowView} />
             {:else if $activeTabStore === "language"}
-               <SkillsLanguage {actor} skills={languageSkills} />
+               <SkillsLanguage {actor} skills={languageSkills} rowView={isRowView} />
             {:else if $activeTabStore === "grimoire" && isAwakened}
-               <Grimoire {actor} items={[...spellItems, ...adeptPowerItems]} />
+               <Grimoire {actor} items={[...spellItems, ...adeptPowerItems]} rowView={isRowView} />
             {:else if $activeTabStore === "inventory"}
-               <Inventory {actor} />
+               <Inventory {actor} rowView={isRowView} />
             {:else if $activeTabStore === "garage"}
                <Garage {actor} />
             {:else if $activeTabStore === "matrix" && hasMatrixTab}
                <Matrix {actor} cyberdecks={cyberdeckItems} programs={matrixProgramItems} />
             {:else if $activeTabStore === "augmentations" && hasAugmentationsTab}
-               <Augmentations {actor} items={augmentationItems} />
+               <Augmentations {actor} items={augmentationItems} rowView={isRowView} />
             {:else if $activeTabStore === "effects"}
                <ActiveEffectsViewer document={actor} />
             {:else if $activeTabStore === "ratsrace"}

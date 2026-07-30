@@ -16,6 +16,8 @@ interface PendingCreation {
 	userId: string;
 }
 
+type MaybeRecord = Record<string, unknown> | null | undefined;
+
 const pendingCreations = new Map<string, PendingCreation>();
 
 /**
@@ -69,11 +71,82 @@ function closeNativeCreateDialog(): void {
 	nativeCreateDialog?.close({ force: true })?.catch(() => {});
 }
 
+function readNestedRecord(value: MaybeRecord, key: string): Record<string, unknown> {
+	const nested = value?.[key];
+	return typeof nested === "object" && nested !== null ? nested as Record<string, unknown> : {};
+}
+
+function readString(value: unknown): string {
+	return typeof value === "string" ? value : "";
+}
+
+function isCompendiumCreationContext(
+	actor: unknown,
+	data: MaybeRecord,
+	options: MaybeRecord,
+): boolean {
+	const actorRecord = (typeof actor === "object" && actor !== null ? actor : {}) as Record<string, unknown>;
+	const dataRecord = (data ?? {}) as Record<string, unknown>;
+	const optionRecord = (options ?? {}) as Record<string, unknown>;
+
+	const coreFlags = readNestedRecord(readNestedRecord(dataRecord, "flags"), "core");
+	const sourceId = readString(dataRecord.sourceId) || readString(coreFlags.sourceId);
+	const actorUuid = readString(actorRecord.uuid);
+
+	if (sourceId.startsWith("Compendium.")) return true;
+	if (actorUuid.startsWith("Compendium.")) return true;
+
+	if (optionRecord.fromCompendium === true) return true;
+	if (optionRecord.fromCompendiumPack === true) return true;
+
+	const packSignals = [
+		readString(optionRecord.pack),
+		readString(dataRecord.pack),
+		readString(coreFlags.pack),
+		readString(actorRecord.pack),
+		readString(actorRecord.compendium),
+	];
+
+	return packSignals.some((pack) => pack.length > 0);
+}
+
+function buildCharacterCreateOptions(options: object): Record<string, unknown> {
+	const sourceOptions = ((options as Record<string, unknown>) ?? {});
+	const createOptions: Record<string, unknown> = { __sr3eAllowCreation: true };
+
+	// Forward only explicitly safe options from the intercepted create call.
+	if (typeof sourceOptions.keepId === "boolean") createOptions.keepId = sourceOptions.keepId;
+	if (typeof sourceOptions.renderSheet === "boolean") createOptions.renderSheet = sourceOptions.renderSheet;
+	if (typeof sourceOptions.noHook === "boolean") createOptions.noHook = sourceOptions.noHook;
+
+	return createOptions;
+}
+
+function buildCharacterCreateData(
+	data: Record<string, unknown>,
+	result: Record<string, unknown>,
+	userId: string,
+): Record<string, unknown> {
+	const ownership = ((data.ownership as Record<string, unknown> | undefined) ?? {});
+	const ownershipLevels = (ownership as Record<string, unknown>);
+	const ownerLevel = (CONST as any)?.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3;
+
+	return {
+		...data,
+		type: "character",
+		...(typeof result.img === "string" && result.img.length > 0 ? { img: result.img } : {}),
+		ownership: {
+			...ownershipLevels,
+			[userId]: ownerLevel,
+		},
+	};
+}
+
 /**
  * PreCreateActor hook - intercepts character creation to show dialog FIRST
  */
 export function preCreateCharacterActor(
-	_actor: SR3EActor,
+	actor: SR3EActor,
 	data: any,
 	options: object,
 	userId: string
@@ -89,14 +162,7 @@ export function preCreateCharacterActor(
 	}
 
 	const creationOptions = ((options as Record<string, unknown>) ?? {}) as Record<string, unknown>;
-	const packOption = creationOptions.pack;
-	const isCompendiumCreation = (
-		typeof packOption === "string" && packOption.length > 0
-	) || creationOptions.fromCompendium === true
-	|| creationOptions.fromCompendiumPack === true
-	|| typeof (data as any)?.sourceId === "string"
-	|| typeof (data as any)?.flags?.core?.sourceId === "string"
-	|| typeof (data as any)?.flags?.core?.pack === "string";
+	const isCompendiumCreation = isCompendiumCreationContext(actor, data as Record<string, unknown>, creationOptions);
 	if (isCompendiumCreation) {
 		console.log("SR3E | Allowing compendium-driven character creation", { options: creationOptions, data });
 		return true;
@@ -133,7 +199,17 @@ async function showCharacterCreationDialog(creationId: string): Promise<void> {
 		return;
 	}
 
-	const { data, options } = pending;
+	const { data, options, userId } = pending;
+	const creationOptions = ((options as Record<string, unknown>) ?? {}) as Record<string, unknown>;
+	if (isCompendiumCreationContext(null, data as Record<string, unknown>, creationOptions)) {
+		console.log("SR3E | Skipping character creation dialog follow-up for compendium context", {
+			creationId,
+			options: creationOptions,
+			data,
+		});
+		pendingCreations.delete(creationId);
+		return;
+	}
 
 	try {
 		// Ensure default items exist before showing dialog
@@ -147,18 +223,46 @@ async function showCharacterCreationDialog(creationId: string): Promise<void> {
 			console.log("SR3E | Creating character with selections", result);
 
 			// Mark this creation as allowed
-			const createOptions = { ...options, __sr3eAllowCreation: true };
+			const createOptions = buildCharacterCreateOptions(options);
 
 			// Create the actor
-			const createData = result.img ? { ...data, img: result.img } : data;
-			const [actor] = await Actor.create([createData], createOptions) as SR3EActor[];
+			const createData = buildCharacterCreateData(
+				(data as Record<string, unknown>),
+				(result as Record<string, unknown>),
+				userId,
+			);
+			const created = await Actor.create([createData], createOptions) as SR3EActor[] | SR3EActor | null;
+			const actor = Array.isArray(created) ? created[0] : created;
 
 			if (actor) {
-				// Apply character creation initialization
-				await creationService.initializeCharacter(actor, result);
+				const currentUserId = game.user?.id;
+				if (currentUserId) {
+					const ownerLevel = (CONST as any)?.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3;
+					const actorOwnership = (((actor as unknown as Record<string, unknown>).ownership as Record<string, unknown> | undefined) ?? {});
+					if (actorOwnership[currentUserId] !== ownerLevel) {
+						await actor.update({
+							ownership: {
+								...actorOwnership,
+								[currentUserId]: ownerLevel,
+							},
+						});
+					}
+				}
 
-				// Open the character sheet
-				(actor as any).sheet?.render(true);
+				try {
+					// Apply character creation initialization
+					await creationService.initializeCharacter(actor, result);
+				} catch (error) {
+					console.error("SR3E | Character initialization failed", { actorId: actor.id, error });
+				}
+
+				// Open the character sheet defensively.
+				const sheet = (actor as any).sheet;
+				if (sheet?.render) {
+					sheet.render(true);
+				} else {
+					console.warn("SR3E | Created character has no sheet instance", { actorId: actor.id, actorType: actor.type });
+				}
 			}
 		} else {
 			console.log("SR3E | Character creation canceled");

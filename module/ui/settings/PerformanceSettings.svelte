@@ -1,13 +1,24 @@
 <script lang="ts">
-import { disableFakeShadowsSetting, setDisableFakeShadows } from "../../services/settings/sheetColorRuntime";
+import {
+    disableFakeShadowsSetting,
+    enableNeonNameGlowSetting,
+    setDisableFakeShadows,
+    setEnableNeonNameGlow,
+} from "../../services/settings/sheetColorRuntime";
 import { disableEcgSetting, setDisableEcg } from "../../services/settings/healthAnimationRuntime";
 
 let fakeShadowsDisabled = $state(disableFakeShadowsSetting());
+let neonNameGlowEnabled = $state(enableNeonNameGlowSetting());
 let ecgDisabled = $state(disableEcgSetting());
 
 async function updateFakeShadowsDisabled(value: boolean): Promise<void> {
     fakeShadowsDisabled = value;
     await setDisableFakeShadows(fakeShadowsDisabled);
+}
+
+async function updateNeonNameGlowEnabled(value: boolean): Promise<void> {
+    neonNameGlowEnabled = value;
+    await setEnableNeonNameGlow(neonNameGlowEnabled);
 }
 
 async function updateEcgDisabled(value: boolean): Promise<void> {
@@ -30,6 +41,19 @@ async function updateEcgDisabled(value: boolean): Promise<void> {
             />
         </div>
         <p class="hint">Stops the blurred rotating glow layer behind sheet cards and chat messages. Improves performance on low-spec devices.</p>
+    </div>
+
+    <div class="form-group">
+        <label for="sr3e-enable-neon-name-glow">Enable Character Name Glow</label>
+        <div class="form-fields">
+            <input
+                id="sr3e-enable-neon-name-glow"
+                type="checkbox"
+                checked={neonNameGlowEnabled}
+                onchange={(event) => updateNeonNameGlowEnabled((event.currentTarget as HTMLInputElement).checked)}
+            />
+        </div>
+        <p class="hint">Turns glow on for character names. Off by default for sharper readability.</p>
     </div>
 
     <div class="form-group">

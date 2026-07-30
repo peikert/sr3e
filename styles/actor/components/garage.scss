@@ -242,7 +242,7 @@
    &__readout {
       margin-top: -1.5rem;
       text-align: center;
-      font-family: "VT323", "VT323-Local", monospace;
+      font-family: var(--sr3e-ui-font-family);
    }
 
    &__current {

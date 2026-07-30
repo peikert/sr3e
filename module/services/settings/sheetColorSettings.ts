@@ -2,8 +2,10 @@ import SheetColorSettingsApp from "../../foundry/applications/SheetColorSettings
 import {
     applySheetColor,
     applyDisableNeonNameBlinking,
+    applyEnableNeonNameGlow,
     applyDisableFakeShadows,
     disableNeonNameBlinkingSetting,
+    enableNeonNameGlowSetting,
     disableFakeShadowsSetting,
     getSheetColor,
     sheetColorDefinitions,
@@ -34,6 +36,16 @@ export function registerSheetColorSettings(): void {
         onChange: (disabled: boolean) => applyDisableNeonNameBlinking(disabled),
     });
 
+    settings.register(sheetColorSettingKeys.moduleId, sheetColorSettingKeys.enableNeonNameGlow, {
+        name: "Enable Character Name Glow",
+        hint: "Turns on the glow effect for character names. Disabled by default for readability.",
+        scope: "client",
+        config: false,
+        type: Boolean,
+        default: false,
+        onChange: (enabled: boolean) => applyEnableNeonNameGlow(enabled),
+    });
+
     settings.register(sheetColorSettingKeys.moduleId, sheetColorSettingKeys.disableFakeShadows, {
         name: "Disable Sheet Glow Shadows",
         hint: "Stops the blurred rotating glow layer behind sheet cards and chat messages. Improves performance on low-spec devices.",
@@ -58,5 +70,6 @@ export function applySheetColorSettings(): void {
         applySheetColor(definition, getSheetColor(definition));
     }
     applyDisableNeonNameBlinking(disableNeonNameBlinkingSetting());
+    applyEnableNeonNameGlow(enableNeonNameGlowSetting());
     applyDisableFakeShadows(disableFakeShadowsSetting());
 }

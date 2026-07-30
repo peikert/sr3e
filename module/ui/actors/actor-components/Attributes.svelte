@@ -43,7 +43,7 @@ function rebuildMagicItem(): void {
 }
 
 const hasMagicItem = $derived(magicItem !== null || getActorItems().some((item: Item) => item.type === "magic"));
-const isAwakened = $derived(($magic > 0 || $hasMagicItem) && !$isBurnedOut);
+const isAwakened = $derived(($magic > 0 || hasMagicItem) && !$isBurnedOut);
 
 onDestroy(() => {
    Hooks.off("createItem", createHookId);

@@ -6,7 +6,7 @@ import { StoreManager } from "../../../utilities/StoreManager.svelte";
 import InventoryCard from "./inventory/InventoryCard.svelte";
 import FilterToggle from "./inventory/FilterToggle.svelte";
 
-const p = $props<{ actor: Actor; items: Item[] }>();
+const p = $props<{ actor: Actor; items: Item[]; rowView?: boolean }>();
 const actor = untrack(() => p.actor);
 const storeManager = StoreManager.Instance;
 storeManager.Subscribe(actor);
@@ -33,6 +33,7 @@ onDestroy(() => {
 });
 
 $effect(() => {
+   if (p.rowView) return;
    const { cleanup } = setupPackery({
       container: gridContainer,
       itemSelector: ".asset-card-container",
@@ -55,7 +56,7 @@ $effect(() => {
 
    <div class="asset-category-container static-full-width augmentations-category">
       <div class="asset-masonry-background-layer"></div>
-      <div bind:this={gridContainer} class="asset-masonry-grid">
+      <div bind:this={gridContainer} class="asset-masonry-grid" class:row-view={Boolean(p.rowView)}>
          <div class="asset-grid-sizer"></div>
          <div class="asset-gutter-sizer"></div>
 

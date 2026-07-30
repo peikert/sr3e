@@ -18,17 +18,26 @@
       font-display: swap;
    }
 
+   @font-face {
+      font-family: "Exo2-Local";
+      src: url("#{$font-path}/Exo2/Exo2-Regular.ttf") format("truetype");
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+   }
+
    :root {
-      font-family: "VT323", "VT323-Local", monospace;
-      -webkit-font-smoothing: none;
+      --sr3e-ui-font-family: "Exo2-Local", "Exo 2", sans-serif;
+      font-family: var(--sr3e-ui-font-family);
+      -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
-      text-rendering: geometricPrecision;
+      text-rendering: optimizeLegibility;
       font-synthesis: none;
    }
 
    // Mixins for VT323 font styling
    @mixin VTT323 {
-      font-family: "VT323", "VT323-Local", monospace;
+      font-family: var(--sr3e-ui-font-family);
       font-weight: 400;
       font-style: normal;
       font-variant-ligatures: none;
@@ -37,9 +46,9 @@
       line-height: 1rem;
       color: var(--h1-color);
       font-size: 0.9rem;
-      -webkit-font-smoothing: none;
+      -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
-      text-rendering: geometricPrecision;
+      text-rendering: optimizeLegibility;
    }
 
    @mixin VTT323-header {
@@ -110,7 +119,7 @@
       @include VTT323;
       color: var(--h4-color);
       border: none;
-      text-shadow: var(--h3-bloom);
+      text-shadow: none;
       font-size: 1rem;
 
       &.no-margin {

@@ -95,9 +95,13 @@ const linkedAttrName =
    category === "active"
       ? capitalize((item.system as Record<string, any>)?.activeSkill?.linkedAttribute ?? "")
       : "Intelligence";
+
+const needsWideCard = $derived.by(() =>
+   $specializationsStore.some((spec) => (spec.name?.length ?? 0) >= 18)
+);
 </script>
 
-<div class="skill-card-container" data-item-id={item.id}>
+<div class="skill-card-container" class:span-2={needsWideCard} data-item-id={item.id}>
    {#if $isShoppingState || $isCharacterCreation}
       <i
          class="header-control icon fa-solid fa-pen-to-square pulsing-green-cart"

@@ -74,4 +74,34 @@ describe("preCreateCharacterActor", () => {
         expect(shouldIntercept).toBe(true);
         expect(setTimeoutSpy).not.toHaveBeenCalled();
     });
+
+    it("allows character creation when actor context belongs to a compendium pack", async () => {
+        const setTimeoutSpy = vi.spyOn(globalThis, "setTimeout");
+        const { preCreateCharacterActor } = await import("./displayCharacterCreationDialog");
+
+        const shouldIntercept = preCreateCharacterActor(
+            { pack: "sr3e.test-pack" } as any,
+            { type: "character" },
+            {},
+            "user-1",
+        );
+
+        expect(shouldIntercept).toBe(true);
+        expect(setTimeoutSpy).not.toHaveBeenCalled();
+    });
+
+    it("intercepts normal world character creation", async () => {
+        const setTimeoutSpy = vi.spyOn(globalThis, "setTimeout");
+        const { preCreateCharacterActor } = await import("./displayCharacterCreationDialog");
+
+        const shouldIntercept = preCreateCharacterActor(
+            {} as any,
+            { type: "character", name: "New Character" },
+            {},
+            "user-1",
+        );
+
+        expect(shouldIntercept).toBe(false);
+        expect(setTimeoutSpy).toHaveBeenCalledOnce();
+    });
 });

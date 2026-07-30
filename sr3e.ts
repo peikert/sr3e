@@ -67,6 +67,7 @@ import { applyRemSizeSetting, registerRemSizeSettings } from "./module/services/
 import { applyWindowFocusBlurSetting, registerWindowFocusBlurSettings } from "./module/services/settings/windowFocusBlurSettings";
 import { registerHealthAnimationSettings } from "./module/services/settings/healthAnimationSettings";
 import { registerPerformanceSettingsMenu } from "./module/services/settings/performanceSettings";
+import { applyFontSetting, registerFontSettings } from "./module/services/settings/fontSettings";
 import { registerGuideKeybinding } from "./module/foundry/hooks/registerGuideKeybinding";
 import { showFirstLoginGuideTip } from "./module/foundry/hooks/firstLoginGuideTip";
 import { registerInitiativePlaceholderIconHook } from "./module/foundry/hooks/initiativePlaceholderIcon";
@@ -157,6 +158,18 @@ async function registerHooks(): Promise<void> {
          fonts: neonderthawFonts,
       };
 
+      const exo2Fonts: FoundryFontDefinition[] = [
+         {
+            url: ["systems/sr3e/fonts/Exo2/Exo2-Regular.ttf"],
+            urls: ["systems/sr3e/fonts/Exo2/Exo2-Regular.ttf"],
+         }
+      ];
+
+      CONFIG.fontDefinitions["Exo2-Local"] = {
+         editor: true,
+         fonts: exo2Fonts,
+      };
+
       SR3Edie.Register();
       registerSheetColorSettings();
       registerRemSizeSettings();
@@ -164,6 +177,7 @@ async function registerHooks(): Promise<void> {
       registerWindowFocusBlurSettings();
       registerHealthAnimationSettings();
       registerPerformanceSettingsMenu();
+      registerFontSettings();
       registerGuideKeybinding();
 
       // Dynamic imports AFTER configure() has run
@@ -306,6 +320,7 @@ async function registerHooks(): Promise<void> {
       applySheetColorSettings();
       applyRemSizeSetting();
       applyWindowFocusBlurSetting();
+      applyFontSetting();
       getNewsService();
       registerSocketHandlers();
       registerSellerMutationRelay();

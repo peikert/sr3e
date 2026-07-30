@@ -2,6 +2,8 @@ const MODULE_ID = "sr3e";
 const NEON_NAME_COLOR = "neonNameColor";
 const DISABLE_NEON_NAME_BLINKING = "disableNeonNameBlinking";
 const DISABLE_NEON_NAME_BLINKING_CLASS = "sr3e-disable-neon-name-blinking";
+const ENABLE_NEON_NAME_GLOW = "enableNeonNameGlow";
+const ENABLE_NEON_NAME_GLOW_CLASS = "sr3e-enable-neon-name-glow";
 const DISABLE_FAKE_SHADOWS = "disableFakeShadows";
 const DISABLE_FAKE_SHADOWS_CLASS = "sr3e-disable-fake-shadows";
 
@@ -118,6 +120,18 @@ export function applyDisableNeonNameBlinking(disabled: boolean): void {
     document.documentElement.classList.toggle(DISABLE_NEON_NAME_BLINKING_CLASS, Boolean(disabled));
 }
 
+export function enableNeonNameGlowSetting(): boolean {
+    return Boolean((game.settings as any).get(MODULE_ID, ENABLE_NEON_NAME_GLOW));
+}
+
+export async function setEnableNeonNameGlow(enabled: boolean): Promise<void> {
+    await (game.settings as any).set(MODULE_ID, ENABLE_NEON_NAME_GLOW, Boolean(enabled));
+}
+
+export function applyEnableNeonNameGlow(enabled: boolean): void {
+    document.documentElement.classList.toggle(ENABLE_NEON_NAME_GLOW_CLASS, Boolean(enabled));
+}
+
 export function disableFakeShadowsSetting(): boolean {
     return Boolean((game.settings as any).get(MODULE_ID, DISABLE_FAKE_SHADOWS));
 }
@@ -134,6 +148,7 @@ export const sheetColorSettingKeys = {
     moduleId: MODULE_ID,
     neonNameColor: NEON_NAME_COLOR,
     disableNeonNameBlinking: DISABLE_NEON_NAME_BLINKING,
+    enableNeonNameGlow: ENABLE_NEON_NAME_GLOW,
     disableFakeShadows: DISABLE_FAKE_SHADOWS,
 } as const;
 

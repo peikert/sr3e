@@ -7,7 +7,7 @@
    import InventoryCard from "./InventoryCard.svelte";
    import { inventoryModeFor, isWeightExempt, mountUsage, INVENTORY_PRIMARY_FLAG, INVENTORY_SECONDARY_FLAG } from "./inventoryMode";
 
-   const p = $props<{ actor: Actor }>();
+   const p = $props<{ actor: Actor; rowView?: boolean }>();
    const actor = untrack(() => p.actor);
    const mode = inventoryModeFor(actor);
    const isVehicle = mode === "vehicle";
@@ -124,6 +124,7 @@
    });
 
    $effect(() => {
+      if (p.rowView) return;
       const { cleanup } = setupPackery({
          container: gridContainer,
          itemSelector: ".asset-card-container",
@@ -192,7 +193,7 @@
 
 <div class="asset-category-container static-full-width">
    <div class="asset-masonry-background-layer"></div>
-   <div bind:this={gridContainer} class="asset-masonry-grid">
+   <div bind:this={gridContainer} class="asset-masonry-grid" class:row-view={Boolean(p.rowView)}>
       <div class="asset-grid-sizer"></div>
       <div class="asset-gutter-sizer"></div>
 

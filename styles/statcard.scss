@@ -102,7 +102,7 @@
 	letter-spacing: 0;
 	margin: 0.25rem 0 0 0;
 	color: rgba(0, 255, 200, 0.9);
-	text-shadow: 0 0 6px rgba(0, 255, 200, 0.4);
+	text-shadow: 0 0 1px rgba(0, 255, 200, 0.2);
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -123,7 +123,7 @@
 	font-size: 1.2rem;
 	font-weight: bold;
 	color: #fff;
-	text-shadow: 0 0 8px rgba(0, 255, 200, 0.5);
+	text-shadow: 0 0 1px rgba(0, 255, 200, 0.25);
 }
 
 .attribute-card-outline:has(.pool-active) {

@@ -298,7 +298,7 @@
 }
 
 .weapon .stat-field-card input[type="number"] {
-	font-family: "VT323", "VT323-Local", monospace;
+	font-family: var(--sr3e-ui-font-family);
 	font-size: 1.2rem;
 	line-height: 1rem;
 	color: var(--h1-color);

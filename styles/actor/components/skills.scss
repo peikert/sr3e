@@ -18,9 +18,24 @@ $skill-card-outer-bottom-right-clip: 0.45rem;
 .skills-register {
 	display: flex;
 	flex-direction: row;
+	flex-wrap: wrap;
 	gap: 0.2rem;
 	position: relative;
 	z-index: 1;
+}
+
+.dossier-view-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	padding: 0 0.25rem;
+	color: rgba(0, 255, 200, 0.8);
+
+	span {
+		font-size: 0.65rem;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
 }
 
 .skills-register-tab {
@@ -67,7 +82,7 @@ $skill-card-outer-bottom-right-clip: 0.45rem;
 
 	&.active {
 		color: rgba(0, 255, 200, 0.95);
-		text-shadow: 0 0 8px rgba(0, 255, 200, 0.5);
+		text-shadow: 0 0 1px rgba(0, 255, 200, 0.2);
 
 		&::after {
 			box-shadow: inset 0 0 6px rgba(0, 255, 200, 0.9), inset 0 0 18px rgba(0, 255, 200, 0.6), inset 0 0 30px rgba(0, 0, 0, 0.9);
@@ -91,6 +106,34 @@ $skill-card-outer-bottom-right-clip: 0.45rem;
 	overflow-y: auto;
 	max-height: 20rem;
 	@include clipped-corners(0rem, 0rem, 0.75rem, 0.25rem);
+}
+
+.skills-component.dossier-row-view .skills-content-inner {
+	max-height: 26rem;
+	scrollbar-width: thin;
+}
+
+.skills-component.dossier-row-view .skills-content-inner::-webkit-scrollbar {
+	width: 0.5rem;
+}
+
+.skills-component.dossier-row-view .skills-content-inner::-webkit-scrollbar-thumb {
+	background: rgba(0, 255, 200, 0.35);
+	border-radius: 0.25rem;
+}
+
+.skills-row-list {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+}
+
+.skills-component.dossier-row-view {
+	--skills-min-card-width: 100%;
+}
+
+.skills-component.dossier-row-view .skill-card-container {
+	padding: 0;
 }
 
 .no-skills {
@@ -163,7 +206,7 @@ $skill-card-outer-bottom-right-clip: 0.45rem;
 		width: calc(100% - 2px);
 		height: calc(100% - 2px);
 		background: var(--background-color);
-		box-shadow: inset 0 0 30px var(--highlight-color-primary);
+		box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.55);
 		pointer-events: none;
 		@include clipped-corners($skill-card-outer-clip, $skill-card-outer-clip, $skill-card-outer-bottom-right-clip, $skill-card-outer-clip);
 	}
@@ -206,7 +249,7 @@ $skill-card-outer-bottom-right-clip: 0.45rem;
 		width: calc(100% - 2px);
 		height: calc(100% - 2px);
 		background: var(--background-color);
-		box-shadow: inset 0 0 12px var(--highlight-color-primary);
+		box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.5);
 		pointer-events: none;
 		@include clipped-corners($skill-card-clip, $skill-card-clip, $skill-card-clip, $skill-card-clip);
 	}
@@ -253,7 +296,7 @@ $skill-card-outer-bottom-right-clip: 0.45rem;
 		width: calc(100% - 2px);
 		height: calc(100% - 2px);
 		background: var(--background-color);
-		box-shadow: inset 0 0 10px var(--highlight-color-primary);
+		box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.5);
 		pointer-events: none;
 		@include clipped-corners($skill-card-clip, $skill-card-clip, $skill-card-clip, $skill-card-clip);
 	}
@@ -316,7 +359,7 @@ $skill-card-outer-bottom-right-clip: 0.45rem;
 		width: calc(100% - 2px);
 		height: calc(100% - 2px);
 		background: var(--background-color);
-		box-shadow: inset 0 0 12px var(--highlight-color-primary);
+		box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.5);
 		pointer-events: none;
 		@include clipped-corners($skill-card-clip, $skill-card-clip, $skill-card-clip, $skill-card-clip);
 	}
@@ -334,9 +377,11 @@ $skill-card-outer-bottom-right-clip: 0.45rem;
 		display: block;
 		flex: 1;
 		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		overflow: visible;
+		text-overflow: clip;
+		white-space: normal;
+		word-break: break-word;
+		line-height: 1.15;
 		margin: 0 0 0 0.5rem;
 		padding-right: 0.5rem;
 		text-align: left;
@@ -368,7 +413,7 @@ $skill-card-outer-bottom-right-clip: 0.45rem;
 		width: calc(100% - 2px);
 		height: calc(100% - 2px);
 		background: var(--background-color);
-		box-shadow: inset 0 0 12px var(--highlight-color-primary);
+		box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.5);
 		pointer-events: none;
 		@include clipped-corners($skill-card-clip, $skill-card-clip, $skill-card-clip, $skill-card-clip);
 	}
