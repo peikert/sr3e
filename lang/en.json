@@ -169,10 +169,12 @@
     },
     "dicePools": {
       "astral": "Astral",
+      "athletics": "Athletics",
       "combat": "Combat",
       "control": "Control",
       "dicePools": "Dice Pools",
       "hacking": "Hacking",
+      "social": "Social",
       "spell": "Spell"
     },
     "effects": {

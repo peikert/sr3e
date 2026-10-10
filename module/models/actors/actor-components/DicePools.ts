@@ -6,6 +6,8 @@ type DicePoolsSchema = {
     hacking: EmbeddedDataField<typeof DicePoolStat>;
     control: EmbeddedDataField<typeof DicePoolStat>;
     spell: EmbeddedDataField<typeof DicePoolStat>;
+    athletics: EmbeddedDataField<typeof DicePoolStat>;
+    social: EmbeddedDataField<typeof DicePoolStat>;
 };
 
 export default class DicePoolsModel extends foundry.abstract.DataModel<DicePoolsSchema> {
@@ -16,6 +18,8 @@ export default class DicePoolsModel extends foundry.abstract.DataModel<DicePools
             hacking: new EmbeddedDataField(DicePoolStat),
             control: new EmbeddedDataField(DicePoolStat),
             spell: new EmbeddedDataField(DicePoolStat),
+            athletics: new EmbeddedDataField(DicePoolStat),
+            social: new EmbeddedDataField(DicePoolStat),
         };
     }
 }

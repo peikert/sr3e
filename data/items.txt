@@ -1,0 +1,2 @@
+item_type	name	mode	damage_type	ammunition_class	reload_mechanism	damage	range	recoil_compensation	short_range	medium_range	long_range	extreme_range	days	street_index	cost	conceal	weight
+weapon	AK47	Manual															

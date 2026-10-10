@@ -28,6 +28,8 @@ export const DICE_POOLS_KEYS = [
   "hacking",
   "control",
   "spell",
+  "athletics",
+  "social",
 ] as const;
 
 export const HEALTH_KEYS = [

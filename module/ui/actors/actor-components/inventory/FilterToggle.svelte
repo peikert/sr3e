@@ -2,6 +2,7 @@
 let {
     checked = $bindable(false),
     label = "",
+    tooltip = "",
     svgName = "",
     letter = "",
     disabled = false,
@@ -9,6 +10,7 @@ let {
 }: {
     checked?: boolean;
     label?: string;
+    tooltip?: string;
     svgName?: string;
     letter?: string;
     disabled?: boolean;
@@ -39,6 +41,8 @@ function handleKeyDown(e: KeyboardEvent) {
         handleToggle();
     }
 }
+
+const tooltipText = $derived(tooltip || label || "Toggle");
 </script>
 
 <div
@@ -47,7 +51,8 @@ function handleKeyDown(e: KeyboardEvent) {
     role="checkbox"
     aria-checked={checked}
     aria-disabled={disabled}
-    aria-label={label || "Toggle"}
+    aria-label={tooltipText}
+    title={tooltipText}
     tabindex={disabled ? -1 : 0}
     onclick={handleToggle}
     onkeydown={handleKeyDown}

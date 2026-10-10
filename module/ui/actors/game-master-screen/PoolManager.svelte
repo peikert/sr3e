@@ -57,6 +57,8 @@ function deselectAll() {
                     <th>{localize(CONFIG.SR3E.DICE_POOLS.hacking)}</th>
                     <th>{localize(CONFIG.SR3E.DICE_POOLS.control)}</th>
                     <th>{localize(CONFIG.SR3E.DICE_POOLS.spell)}</th>
+                    <th>{localize(CONFIG.SR3E.DICE_POOLS.athletics)}</th>
+                    <th>{localize(CONFIG.SR3E.DICE_POOLS.social)}</th>
                 </tr>
             </thead>
             <tbody>

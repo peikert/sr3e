@@ -75,18 +75,32 @@ function updateQuote(event: Event) {
 async function editImage(): Promise<void> {
    if (!actor) return;
    const path = await pickImagePath(actor.img as string);
-   await actor.update({ img: path });
+   const tokenSrc = (actor as any).prototypeToken?.texture?.src;
+   // auto-sync token image if it was not individually set
+   const syncToken = !tokenSrc || tokenSrc === actor.img;
+   const updates: Record<string, string> = { img: path };
+   if (syncToken) updates["prototypeToken.texture.src"] = path;
+   await actor.update(updates);
+}
+
+async function editTokenImage(): Promise<void> {
+   if (!actor) return;
+   const current = (actor as any).prototypeToken?.texture?.src ?? (actor.img as string);
+   const path = await pickImagePath(current);
+   await actor.update({ "prototypeToken.texture.src": path });
 }
 
 const profile = $derived(config.PROFILE);
 </script>
 
 <div class="profile">
-   <div class="profile-img-btn" onclick={editImage} title="Click to change image" role="button" tabindex="0"
+   <div class="profile-img-btn" onclick={editImage} oncontextmenu={(e) => { e.preventDefault(); editTokenImage(); }}
+      title="Left-click: Change portrait | Right-click: Change token image"
+      role="button" tabindex="0"
       onkeydown={(e) => e.key === "Enter" && editImage()}>
       <img
-         src={$isDetailsOpenStore ? (metatype?.img || actor.img) : actor.img}
-         alt={$isDetailsOpenStore ? (metatype?.name || actor.name) : actor.name}
+         src={actor.img}
+         alt={actor.name}
          class="profile-img"
       />
    </div>

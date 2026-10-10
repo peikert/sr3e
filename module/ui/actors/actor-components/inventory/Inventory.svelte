@@ -75,6 +75,7 @@
    const capacity = $derived(isVehicle ? $loadStore : $strengthStore * 5);
    const totalWeight = $derived(
       Math.round(allItems.reduce((sum, item) => {
+         if (!isVehicle && !item.flags?.sr3e?.[INVENTORY_SECONDARY_FLAG.personal]) return sum;
          if (isWeightExempt(mode, item)) return sum;
          return sum + (item.system?.portability?.weight ?? 0);
       }, 0) * 100) / 100
@@ -181,11 +182,7 @@
    <div class="inventory-total-weight">
       <span class:overencumbered={isOverencumbered}>
          {localize(CONFIG.SR3E.INVENTORY.totalweight)}:
-         {#if isVehicle}
-            {totalWeight} / {capacity}
-         {:else}
-            {totalWeight}
-         {/if}
+         {totalWeight} / {capacity}
          {localize(CONFIG.SR3E.PORTABILITY.weightunit)}
       </span>
    </div>

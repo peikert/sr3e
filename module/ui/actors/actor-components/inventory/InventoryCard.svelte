@@ -271,9 +271,17 @@ function onDrainClick() {
                     disabled={secondaryDisabled}
                 />
             {:else}
-                <FilterToggle bind:checked={$isPrimaryStore} svgName="star-svgrepo-com.svg" />
+                <FilterToggle
+                    bind:checked={$isPrimaryStore}
+                    svgName="star-svgrepo-com.svg"
+                    tooltip={localize(CONFIG.SR3E.INVENTORY.favourites)}
+                />
                 {#if item.type !== "spell" && item.type !== "adeptpower"}
-                    <FilterToggle bind:checked={$isSecondaryStore} svgName="backpack-svgrepo-com.svg" />
+                    <FilterToggle
+                        bind:checked={$isSecondaryStore}
+                        svgName="backpack-svgrepo-com.svg"
+                        tooltip={localize(CONFIG.SR3E.INVENTORY.equipped)}
+                    />
                 {/if}
             {/if}
         </div>

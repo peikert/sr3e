@@ -31,6 +31,8 @@ export async function resetActorDicePools(actor: PoolRefreshActor): Promise<void
         "system.dicePools.hacking.spent": 0,
         "system.dicePools.control.spent": 0,
         "system.dicePools.spell.spent": 0,
+        "system.dicePools.athletics.spent": 0,
+        "system.dicePools.social.spent": 0,
     });
     await refreshFociDice(actor);
 }

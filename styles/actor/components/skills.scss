@@ -215,9 +215,11 @@ $skill-card-outer-bottom-right-clip: 0.45rem;
 .skill-name {
 	flex: 1;
 	text-indent: 0;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	overflow: hidden;
+	white-space: normal;
+	word-break: break-word;
+	overflow-wrap: break-word;
+	line-height: 1.2;
+	font-size: 0.75rem;
 	margin: 0;
 }
 

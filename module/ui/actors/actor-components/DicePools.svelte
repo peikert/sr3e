@@ -11,6 +11,7 @@ import { getComposerState, openComposer } from "../../../services/combat/procedu
 import Foldout from "./Foldout.svelte";
 import { canAstrallyProject, isMagicianMagic } from "../../../services/magic/awakenActor";
 import { showAllDicePoolsStore } from "../../../services/settings/dicePoolVisibilitySettings";
+import { computeDerivedDicePoolValue } from "../../../services/combat/poolCalculation";
 
 type GarageEntry = { uuid: string; seated: boolean; vcrId: string; jackedIn: boolean };
 
@@ -28,6 +29,7 @@ const intelligence = storeManager.GetSimpleStatROStore(actor, "attributes.intell
 const willpower = storeManager.GetSimpleStatROStore(actor, "attributes.willpower");
 const charisma = storeManager.GetSimpleStatROStore(actor, "attributes.charisma");
 const quickness = storeManager.GetSimpleStatROStore(actor, "attributes.quickness");
+const strength = storeManager.GetSimpleStatROStore(actor, "attributes.strength");
 const reaction = storeManager.GetSimpleStatROStore(actor, "attributes.reaction");
 const magic = storeManager.GetSimpleStatROStore(actor, "attributes.magic");
 
@@ -46,6 +48,12 @@ const astralValue = storeManager.GetRWStore<number>(actor, "dicePools.astral.val
 const spellValueMod = storeManager.GetSimpleStatROStore(actor, "dicePools.spell");
 const spellSpent = storeManager.GetRWStore<number>(actor, "dicePools.spell.spent");
 const spellValue = storeManager.GetRWStore<number>(actor, "dicePools.spell.value");
+const athleticsValueMod = storeManager.GetSimpleStatROStore(actor, "dicePools.athletics");
+const athleticsSpent = storeManager.GetRWStore<number>(actor, "dicePools.athletics.spent");
+const athleticsValue = storeManager.GetRWStore<number>(actor, "dicePools.athletics.value");
+const socialValueMod = storeManager.GetSimpleStatROStore(actor, "dicePools.social");
+const socialSpent = storeManager.GetRWStore<number>(actor, "dicePools.social.spent");
+const socialValue = storeManager.GetRWStore<number>(actor, "dicePools.social.value");
 const isBurnedOut = storeManager.GetRWStore<boolean>(actor, "attributes.isBurnedOut");
 
 const hackingValueMod = storeManager.GetSimpleStatROStore(actor, "dicePools.hacking");
@@ -56,6 +64,8 @@ const combatAvail = $derived(Math.max(0, $combatValueMod - $combatSpent));
 const controlAvail = $derived(Math.max(0, $controlValueMod - $controlSpent));
 const astralAvail = $derived(Math.max(0, $astralValueMod - $astralSpent));
 const spellAvail = $derived(Math.max(0, $spellValueMod - $spellSpent));
+const athleticsAvail = $derived(Math.max(0, $athleticsValueMod - $athleticsSpent));
+const socialAvail = $derived(Math.max(0, $socialValueMod - $socialSpent));
 const hackingAvail = $derived(Math.max(0, $hackingValueMod - $hackingSpent));
 const alwaysShowMainPools = $derived($showAllDicePoolsStore);
 
@@ -148,6 +158,7 @@ function selectFocus(key: string, available: number): void {
 }
 
 function onPoolCardClick(e: MouseEvent, poolKey: string, title: string, available: number): void {
+    if (available <= 0) return;
     if (composerState?.isOpen) {
         selectPool(poolKey, available);
         return;
@@ -188,14 +199,17 @@ $effect(() => {
 
     const int = preview("intelligence", $intelligence);
     const qck = preview("quickness", $quickness);
+    const str = preview("strength", $strength);
     const wil = preview("willpower", $willpower);
     const cha = preview("charisma", $charisma);
     const mag = preview("magic", $magic);
 
-    controlValue.set(Math.floor((int + qck) * 0.5));
-    combatValue.set(Math.floor((int + qck + wil) * 0.5));
-    astralValue.set(Math.floor((int + cha + wil) * 0.5));
-    spellValue.set(Math.floor((int + mag + wil) / 3));
+    controlValue.set(computeDerivedDicePoolValue("control", { intelligence: int, quickness: qck, strength: str, willpower: 0, charisma: 0, magic: 0 }));
+    combatValue.set(computeDerivedDicePoolValue("combat", { intelligence: int, quickness: qck, strength: str, willpower: wil, charisma: 0, magic: 0 }));
+    astralValue.set(computeDerivedDicePoolValue("astral", { intelligence: int, quickness: 0, strength: str, willpower: wil, charisma: cha, magic: 0 }));
+    spellValue.set(computeDerivedDicePoolValue("spell", { intelligence: int, quickness: 0, strength: str, willpower: wil, charisma: 0, magic: mag }));
+    athleticsValue.set(computeDerivedDicePoolValue("athletics", { intelligence: 0, quickness: qck, strength: str, willpower: 0, charisma: 0, magic: 0 }));
+    socialValue.set(computeDerivedDicePoolValue("social", { intelligence: int, quickness: 0, strength: 0, willpower: 0, charisma: cha, magic: 0 }));
 });
 
 const garageStore = storeManager.GetROStore<GarageEntry[]>(actor, "garage");
@@ -232,6 +246,14 @@ $effect(() => {
                 <span class={poolClass("spell")}>{spellAvail}</span>
             </StatCard>
         {/if}
+
+        <StatCard label={localize(localization?.athletics)} onclick={(e) => onPoolCardClick(e, "athletics", localize(localization?.athletics), athleticsAvail)}>
+            <span class={poolClass("athletics")}>{athleticsAvail}</span>
+        </StatCard>
+
+        <StatCard label={localize(localization?.social)} onclick={(e) => onPoolCardClick(e, "social", localize(localization?.social), socialAvail)}>
+            <span class={poolClass("social")}>{socialAvail}</span>
+        </StatCard>
 
         {#if alwaysShowMainPools || hasHackerInterface}
             <StatCard label={localize(localization?.hacking)} onclick={(e) => onPoolCardClick(e, "hacking", localize(localization?.hacking), hackingAvail)}>

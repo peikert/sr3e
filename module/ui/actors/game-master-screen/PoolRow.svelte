@@ -39,12 +39,18 @@
    const controlSpent = storeManager.GetRWStore<number>(actor, "dicePools.control.spent");
    const spellMax = storeManager.GetSimpleStatROStore(actor, "dicePools.spell");
    const spellSpent = storeManager.GetRWStore<number>(actor, "dicePools.spell.spent");
+   const athleticsMax = storeManager.GetSimpleStatROStore(actor, "dicePools.athletics");
+   const athleticsSpent = storeManager.GetRWStore<number>(actor, "dicePools.athletics.spent");
+   const socialMax = storeManager.GetSimpleStatROStore(actor, "dicePools.social");
+   const socialSpent = storeManager.GetRWStore<number>(actor, "dicePools.social.spent");
 
    const combatAvail = $derived(Math.max(0, $combatMax - $combatSpent));
    const astralAvail = $derived(Math.max(0, $astralMax - $astralSpent));
    const hackingAvail = $derived(Math.max(0, $hackingMax - $hackingSpent));
    const controlAvail = $derived(Math.max(0, $controlMax - $controlSpent));
    const spellAvail = $derived(Math.max(0, $spellMax - $spellSpent));
+   const athleticsAvail = $derived(Math.max(0, $athleticsMax - $athleticsSpent));
+   const socialAvail = $derived(Math.max(0, $socialMax - $socialSpent));
 
    // In-memory only — which pools this GM has marked to refresh doesn't
    // need to survive a reload, unlike the karma-commit flag it mirrors.
@@ -53,9 +59,11 @@
    const hackingSelected = storeManager.GetShallowStore<boolean>(actor, "poolCommitHacking", false);
    const controlSelected = storeManager.GetShallowStore<boolean>(actor, "poolCommitControl", false);
    const spellSelected = storeManager.GetShallowStore<boolean>(actor, "poolCommitSpell", false);
+   const athleticsSelected = storeManager.GetShallowStore<boolean>(actor, "poolCommitAthletics", false);
+   const socialSelected = storeManager.GetShallowStore<boolean>(actor, "poolCommitSocial", false);
 
    const readyForCommit = $derived(
-      $combatSelected || $astralSelected || $hackingSelected || $controlSelected || $spellSelected
+      $combatSelected || $astralSelected || $hackingSelected || $controlSelected || $spellSelected || $athleticsSelected || $socialSelected
    );
 
    onMount(() => {
@@ -74,6 +82,8 @@
       if ($hackingSelected) updates["system.dicePools.hacking.spent"] = 0;
       if ($controlSelected) updates["system.dicePools.control.spent"] = 0;
       if ($spellSelected) updates["system.dicePools.spell.spent"] = 0;
+      if ($athleticsSelected) updates["system.dicePools.athletics.spent"] = 0;
+      if ($socialSelected) updates["system.dicePools.social.spent"] = 0;
       if (Object.keys(updates).length > 0) await actor.update(updates);
       DeselectAll();
    }
@@ -84,6 +94,8 @@
       if ($hackingMax > 0) hackingSelected.set(true);
       if ($controlMax > 0) controlSelected.set(true);
       if ($spellMax > 0) spellSelected.set(true);
+      if ($athleticsMax > 0) athleticsSelected.set(true);
+      if ($socialMax > 0) socialSelected.set(true);
    }
 
    function DeselectAll(): void {
@@ -92,6 +104,8 @@
       hackingSelected.set(false);
       controlSelected.set(false);
       spellSelected.set(false);
+      athleticsSelected.set(false);
+      socialSelected.set(false);
    }
 </script>
 
@@ -114,4 +128,6 @@
    <td>{@render poolCell($hackingMax, hackingAvail, $hackingSelected, hackingSelected)}</td>
    <td>{@render poolCell($controlMax, controlAvail, $controlSelected, controlSelected)}</td>
    <td>{@render poolCell($spellMax, spellAvail, $spellSelected, spellSelected)}</td>
+   <td>{@render poolCell($athleticsMax, athleticsAvail, $athleticsSelected, athleticsSelected)}</td>
+   <td>{@render poolCell($socialMax, socialAvail, $socialSelected, socialSelected)}</td>
 </tr>
