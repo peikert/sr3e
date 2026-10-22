@@ -2,12 +2,17 @@
 
 :root {
 	--health-highlight-color-primary: #4bd0ff;
+	--health-damage-highlight-color: #b83f78;
+	--health-severity-light-color: #8acb75;
+	--health-severity-medium-color: #e3cf58;
+	--health-severity-serious-color: #ed913f;
+	--health-severity-deadly-color: #e34b55;
 	--health-background-color: #0f141d;
 	--health-text-color: #e8f3ff;
 }
 
-// The sheet-card-outline>*+* rule adds margin-top: 0.6rem to all siblings.
-// Health layout needs no gap above the ECG bar or between ECG and condition-monitor.
+// Avoid the sheet-card-outline sibling margin; the monitor uses its own top padding
+// to keep the severity labels clear of the ECG.
 .ecg-container,
 .condition-monitor {
 	margin-top: 0 !important;
@@ -16,14 +21,16 @@
 // ECG Container with dual canvas and gradient overlays
 .ecg-container {
 	position: relative;
-	background-color: var(--health-highlight-color-primary);
+	background-color: var(--ecg-health-color, var(--health-highlight-color-primary));
 	width: 100%;
 	height: 3rem;
 	border: 0;
+	transition: background-color 0.6s ease;
 	@include clipped-corners(0.25rem, 0.25rem, 0.25rem, 0.25rem);
 
 	&::before {
-		box-shadow: inset 0 0 12px var(--health-highlight-color-primary);
+		box-shadow: inset 0 0 12px var(--ecg-health-color, var(--health-highlight-color-primary));
+		transition: box-shadow 0.6s ease;
 		pointer-events: none;
 		content: "";
 		position: absolute;
@@ -95,26 +102,31 @@
 
 // Condition Monitor Layout - matches old project structure
 .condition-monitor {
-	display: flex;
-	flex-direction: row;
-	justify-content: space-between;
-	flex-wrap: wrap;
-	gap: 1rem;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 11.3rem;
+	align-items: center;
+	gap: 0.5rem;
 	margin: 0;
-	padding: 0;
+	padding: 0.8rem 0 0;
 }
 
 // Condition meter contains both stun and physical damage tracks
 .condition-meter {
 	position: relative;
-	min-height: 6rem;
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	gap: 0.5rem;
+	min-height: 0;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	align-content: center;
+	gap: 1rem;
+	min-width: 0;
+	width: max-content;
+	max-width: 100%;
 
 	.checkbox-label {
-		min-width: 4rem;
+		grid-column: 1;
+		grid-row: 2;
+		min-width: 0;
+		white-space: nowrap;
 	}
 }
 
@@ -202,7 +214,7 @@
 
 	// When checked - add inner glow instead of checkmark
 	&:checked {
-		background-color: var(--health-highlight-color-primary);
+		background-color: var(--damage-severity-color, var(--health-damage-highlight-color));
 	}
 
 	&:checked::before {
@@ -213,7 +225,7 @@
 		width: calc(100% - 4px);
 		height: calc(100% - 4px);
 		background: var(--health-background-color);
-		box-shadow: inset 0 0 0.5rem var(--health-highlight-color-primary);
+		box-shadow: inset 0 0 0.5rem var(--damage-severity-color, var(--health-damage-highlight-color));
 		z-index: 1;
 		@include clipped-corners(0.15rem, 0.15rem, 0.15rem, 0.15rem);
 	}
@@ -224,19 +236,56 @@
 	}
 }
 
-// Stun and Physical damage tracks - flex containers with inline elements
+.severity-light {
+	--damage-severity-color: var(--health-severity-light-color);
+}
+
+.severity-medium {
+	--damage-severity-color: var(--health-severity-medium-color);
+}
+
+.severity-serious {
+	--damage-severity-color: var(--health-severity-serious-color);
+}
+
+.severity-deadly {
+	--damage-severity-color: var(--health-severity-deadly-color);
+}
+
+.damage-description {
+	&.severity-light {
+		color: var(--health-severity-light-color);
+	}
+
+	&.severity-medium {
+		color: var(--health-severity-medium-color);
+	}
+
+	&.severity-serious {
+		color: var(--health-severity-serious-color);
+	}
+
+	&.severity-deadly {
+		color: var(--health-severity-deadly-color);
+	}
+}
+
+// Both tracks share fixed columns so corresponding boxes stay aligned.
 .stun-damage,
 .physical-damage {
-	display: flex;
-	flex-wrap: wrap;
+	display: grid;
+	grid-template-columns: 5rem repeat(10, 1.25rem) 1.25rem 1.25rem 1.25rem;
+	grid-template-rows: 0.8rem 1.25rem;
 	align-items: center;
-	gap: 0.25rem;
-	row-gap: 1.5rem;
+	column-gap: 0.1rem;
 	margin: 0;
 	padding: 0;
+	width: max-content;
+	max-width: 100%;
 
 	// Damage control (overflow buttons) inline
 	.damage-control {
+		grid-row: 2;
 		margin: 0;
 		padding: 0;
 		line-height: 1;
@@ -293,36 +342,59 @@
 		margin: 0;
 		padding: 0;
 		line-height: 1;
+		justify-self: center;
 	}
 
-	// Severity labels positioned above/below checkboxes
 	.damage-description {
 		position: absolute;
 		z-index: 5;
-		left: 0;
+		top: -1.35rem;
+		left: 50%;
+		transform: translateX(-50%);
 		white-space: nowrap;
+		color: inherit;
+	}
+}
 
-		&.stun {
-			top: -1.1rem;
-		}
+.health-stat-cards {
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0.2rem;
+	width: 8.5rem;
+	min-width: 0;
+	align-self: center;
 
-		&.physical {
-			bottom: -1rem;
-		}
+	.stat-card-wrapper {
+		height: 1.55rem;
+	}
 
-		h4 {
-			margin: 0;
-			letter-spacing: 0.05em;
-			font-weight: 600;
-		}
+	.attribute-card-outline {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 0 0.35rem;
+	}
+
+	.attribute-label {
+		margin: 0;
+		text-align: left;
+		font-size: 0.65rem;
+	}
+
+	.attribute-value-row {
+		height: auto;
+	}
+
+	.attribute-value {
+		font-size: 1rem;
 	}
 }
 
 // Miraculous survival icon - positioned absolute in condition-meter
 .miraculous-survival-icon {
-	position: absolute;
-	bottom: 0;
-	left: 0;
+	position: static;
+	grid-column: 14;
+	grid-row: 2;
+	margin-left: 0.25rem;
 	font-size: 1.25rem;
 	color: var(--health-highlight-color-primary);
 	text-shadow: none;
@@ -341,6 +413,17 @@
 		text-shadow: none;
 		opacity: 0.25;
 		cursor: default;
+	}
+}
+
+@media (max-width: 700px) {
+	.condition-monitor {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.health-stat-cards {
+		width: min(100%, 8.5rem);
+		justify-self: end;
 	}
 }
 

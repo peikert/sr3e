@@ -6,6 +6,36 @@
 import { CardiogramAnimationService, type EcgAnimatorOptions } from "./CardiogramAnimationService";
 import { calculateHealthPenalty } from "./healthPenalty";
 
+function toHexColor(color: string, fallback: string): string {
+	const hex = color.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+	if (hex) {
+		const value = hex[1]!.length === 3
+			? hex[1]!.split("").map((digit) => digit + digit).join("")
+			: hex[1]!;
+		return `#${value}`;
+	}
+
+	const rgb = color.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+	if (!rgb) return fallback;
+
+	return `#${rgb.slice(1, 4)
+		.map((channel) => Math.min(255, Number(channel)).toString(16).padStart(2, "0"))
+		.join("")}`;
+}
+
+function blendHexColors(start: string, end: string, amount: number): string {
+	const t = Math.min(1, Math.max(0, amount));
+	const channel = (offset: number): string => {
+		const from = Number.parseInt(start.slice(offset, offset + 2), 16);
+		const to = Number.parseInt(end.slice(offset, offset + 2), 16);
+		return Math.round(from + (to - from) * t).toString(16).padStart(2, "0");
+	};
+	return `#${channel(1)}${channel(3)}${channel(5)}`;
+}
+
+const DAMAGE_THRESHOLDS = [1, 3, 6, 10] as const;
+const DEFAULT_SEVERITY_COLORS = ["#8acb75", "#e3cf58", "#ed913f", "#e34b55"] as const;
+
 export interface ElectroCardiogramServiceOptions {
 	highlightColor?: string;
 	accentColor?: string;
@@ -21,6 +51,10 @@ export class ElectroCardiogramService {
 	private ctxPoint: CanvasRenderingContext2D;
 	private resizeObserver: ResizeObserver;
 	private isResizing: boolean = false;
+	private readonly highlightColor: string;
+	private readonly accentColor: string;
+	private readonly severityColors: readonly string[];
+	private readonly containerElement: HTMLElement;
 
 	public ecgAnimator: CardiogramAnimationService;
 
@@ -32,24 +66,32 @@ export class ElectroCardiogramService {
 	) {
 		this.ecgCanvas = ecgCanvas;
 		this.ecgPointCanvas = ecgPointCanvas;
+		this.containerElement = containerElement;
 
 		this.ctxLine = ecgCanvas.getContext("2d")!;
 		this.ctxPoint = ecgPointCanvas.getContext("2d")!;
 
 		// Get colors from CSS variables or use defaults
 		const computedStyle = getComputedStyle(document.documentElement);
-		const highlightColor = options.highlightColor
-			?? (computedStyle.getPropertyValue("--health-highlight-color-primary").trim() || "#4bd0ff");
-		const accentColor = options.accentColor
-			?? (computedStyle.getPropertyValue("--accent-color-tertiary").trim() || "#0066ff");
+		this.highlightColor = toHexColor(options.highlightColor
+			?? (computedStyle.getPropertyValue("--health-highlight-color-primary").trim() || "#4bd0ff"), "#4bd0ff");
+		this.accentColor = toHexColor(options.accentColor
+			?? (computedStyle.getPropertyValue("--accent-color-tertiary").trim() || "#0066ff"), "#0066ff");
+		this.severityColors = DEFAULT_SEVERITY_COLORS.map((fallback, index) => {
+			const severity = ["light", "medium", "serious", "deadly"][index]!;
+			return toHexColor(
+				computedStyle.getPropertyValue(`--health-severity-${severity}-color`).trim() || fallback,
+				fallback
+			);
+		});
 
 		// Initialize the animator
 		const animatorOptions: EcgAnimatorOptions = {
 			freq: 1.5,
 			amp: 20,
 			lineWidth: 2,
-			bottomColor: highlightColor,
-			topColor: accentColor,
+			bottomColor: this.highlightColor,
+			topColor: this.accentColor,
 		};
 
 		this.ecgAnimator = new CardiogramAnimationService(
@@ -57,6 +99,7 @@ export class ElectroCardiogramService {
 			ecgPointCanvas,
 			animatorOptions
 		);
+		containerElement.style.setProperty("--ecg-health-color", this.highlightColor);
 
 		// Setup resize observer
 		this.resizeObserver = new ResizeObserver(() => {
@@ -134,9 +177,35 @@ export class ElectroCardiogramService {
 	 * - 0–9: smooth per-box escalation (healthy → frantic)
 	 * - 10:  row fully filled — KO threshold, slow unconscious heartbeat
 	 */
-	calculatePenalty(stun: number, physical: number): number {
+	calculatePenalty(stun: number, physical: number, overflow = 0, body = 0): number {
 		this.setEcgForDamage(stun, physical);
+		this.setEcgColor(stun, physical, overflow, body);
 		return calculateHealthPenalty(stun, physical);
+	}
+
+	private setEcgColor(stun: number, physical: number, overflow: number, body: number): void {
+		const damage = Math.max(stun, physical);
+		let lineColor = this.highlightColor;
+		for (let index = 0; index < DAMAGE_THRESHOLDS.length; index++) {
+			const threshold = DAMAGE_THRESHOLDS[index]!;
+			if (damage <= threshold) {
+				const previousThreshold = index === 0 ? 0 : DAMAGE_THRESHOLDS[index - 1]!;
+				const previousColor = index === 0 ? this.highlightColor : this.severityColors[index - 1]!;
+				const progress = (damage - previousThreshold) / (threshold - previousThreshold);
+				lineColor = blendHexColors(previousColor, this.severityColors[index]!, progress);
+				break;
+			}
+			lineColor = this.severityColors[index]!;
+		}
+		if (overflow > 0) {
+			const overflowProgress = Math.min(1, overflow / Math.max(body, 1));
+			lineColor = blendHexColors(this.severityColors[3]!, "#ff334d", overflowProgress);
+		}
+		const peakColor = blendHexColors(this.accentColor, lineColor, 0.75);
+
+		this.ecgAnimator.setBottomColor(lineColor);
+		this.ecgAnimator.setTopColor(peakColor);
+		this.containerElement.style.setProperty("--ecg-health-color", lineColor);
 	}
 
 	/**

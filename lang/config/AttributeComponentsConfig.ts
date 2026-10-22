@@ -1,5 +1,7 @@
 ﻿export const ATTRIBUTES_KEYS = [
   "attributes",
+  "customizeDisplay",
+  "attributeVisibilityHint",
   "body",
   "quickness",
   "strength",
@@ -9,10 +11,15 @@
   "reaction",
   "magic",
   "essence",
+  "bioindex",
+  "bioIndex",
   "initiative",
+  "initiationGrade",
   "isBurnedOut",
   "limits",
 ] as const;
+
+export const CHARACTER_SHEET_KEYS = ["main", "gear", "connections", "notes"] as const;
 
 export const CREATION_KEYS = [
   "attributePoints",
@@ -25,11 +32,26 @@ export const DICE_POOLS_KEYS = [
   "dicePools",
   "combat",
   "astral",
+  "astralCombat",
   "hacking",
   "control",
   "spell",
   "athletics",
   "social",
+  "task",
+  "poolPermissionHint",
+  "customizeDisplay",
+  "poolNotAllowedWarning",
+  "combatDescription",
+  "astralDescription",
+  "astralCombatDescription",
+  "hackingDescription",
+  "controlDescription",
+  "spellDescription",
+  "athleticsDescription",
+  "socialDescription",
+  "taskDescription",
+  "karmaDescription",
 ] as const;
 
 export const HEALTH_KEYS = [
@@ -40,6 +62,9 @@ export const HEALTH_KEYS = [
   "penalty",
   "isAlive",
   "miraculousSurvival",
+  "miraculousSurvivalConfirm",
+  "miraculousSurvivalResetConfirm",
+  "burnKarmaEditConfirm",
   "light",
   "medium",
   "serious",
@@ -75,12 +100,40 @@ export const MOVEMENT_KEYS = [
   "runSpeedModifier",
 ] as const;
 
+export const GENERAL_KEYS = [
+  "general",
+  "customizeDisplay",
+  "generalVisibilityHint",
+  "karmaPool",
+  "karmaTotal",
+  "burnedKarma",
+  "goodKarma",
+  "walking",
+  "running",
+  "essence",
+  "bioIndex",
+  "initiateGrade",
+] as const;
+
 export const PROFILE_KEYS = [
   "names",
   "metaType",
+  "realName",
+  "streetName",
   "age",
   "weight",
   "height",
-  "quote",
-  "isDetailsOpen",
+  "eyeColor",
+  "hairColor",
+  "streetReputation",
+  "publicReputation",
+  "strengthsWeaknesses",
+  "notes",
+  "connections",
+  "connectionName",
+  "connection",
+  "loyalty",
+  "addConnection",
+  "removeConnection",
+  "details",
 ] as const;

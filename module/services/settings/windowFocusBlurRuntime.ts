@@ -1,16 +1,19 @@
 const MODULE_ID = "sr3e";
 const WINDOW_FOCUS_BLUR = "windowFocusBlurPx";
+const WINDOW_FOCUS_DESATURATION = "windowFocusDesaturation";
 const WINDOW_FOCUS_SHRINK = "windowFocusShrink";
 const WINDOW_FOCUS_SHRINK_PERCENT = "windowFocusShrinkPercent";
 const WINDOW_FOCUS_OPACITY = "windowFocusOpacity";
 const WINDOW_FOCUS_OPACITY_PERCENT = "windowFocusOpacityPercent";
 const WINDOW_FOCUS_BLUR_VAR = "--sr3e-window-focus-blur";
+const WINDOW_FOCUS_SATURATION_VAR = "--sr3e-window-focus-saturation";
 const WINDOW_FOCUS_SCALE_VAR = "--sr3e-window-focus-scale";
 const WINDOW_FOCUS_OPACITY_VAR = "--sr3e-window-focus-opacity";
 
 export const DEFAULT_WINDOW_FOCUS_BLUR_PX = 2;
 export const MIN_WINDOW_FOCUS_BLUR_PX = 0;
 export const MAX_WINDOW_FOCUS_BLUR_PX = 10;
+export const DEFAULT_WINDOW_FOCUS_DESATURATION = true;
 export const DEFAULT_WINDOW_FOCUS_SHRINK = true;
 export const DEFAULT_WINDOW_FOCUS_SHRINK_PERCENT = 95;
 export const MIN_WINDOW_FOCUS_SHRINK_PERCENT = 25;
@@ -25,6 +28,7 @@ export const FULL_WINDOW_FOCUS_OPACITY = 1;
 export const windowFocusBlurSettingKeys = {
     moduleId: MODULE_ID,
     windowFocusBlur: WINDOW_FOCUS_BLUR,
+    windowFocusDesaturation: WINDOW_FOCUS_DESATURATION,
     windowFocusShrink: WINDOW_FOCUS_SHRINK,
     windowFocusShrinkPercent: WINDOW_FOCUS_SHRINK_PERCENT,
     windowFocusOpacity: WINDOW_FOCUS_OPACITY,
@@ -35,6 +39,14 @@ export function normalizeWindowFocusBlur(value: unknown): number {
     const blur = Number(value);
     if (!Number.isFinite(blur)) return DEFAULT_WINDOW_FOCUS_BLUR_PX;
     return Math.max(MIN_WINDOW_FOCUS_BLUR_PX, Math.min(MAX_WINDOW_FOCUS_BLUR_PX, blur));
+}
+
+export function windowFocusDesaturationSetting(): boolean {
+    return Boolean((game.settings as any).get(MODULE_ID, WINDOW_FOCUS_DESATURATION));
+}
+
+export async function setWindowFocusDesaturation(enabled: boolean): Promise<void> {
+    await (game.settings as any).set(MODULE_ID, WINDOW_FOCUS_DESATURATION, Boolean(enabled));
 }
 
 export function getWindowFocusBlur(): number {
@@ -95,6 +107,10 @@ export async function setWindowFocusOpacityPercent(value: unknown): Promise<void
 
 export function applyWindowFocusBlur(value: unknown): void {
     document.documentElement.style.setProperty(WINDOW_FOCUS_BLUR_VAR, `${normalizeWindowFocusBlur(value)}px`);
+}
+
+export function applyWindowFocusDesaturation(enabled: boolean): void {
+    document.documentElement.style.setProperty(WINDOW_FOCUS_SATURATION_VAR, enabled ? "0.2" : "1");
 }
 
 export function applyWindowFocusShrink(enabled: boolean, percent: unknown): void {

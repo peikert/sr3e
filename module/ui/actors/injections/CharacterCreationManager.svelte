@@ -20,9 +20,14 @@
       FLAGS.ACTOR.IS_CHARACTER_CREATION,
       false,
    );
+   const isEditMode = storeManager.GetFlagStore(
+      actor,
+      FLAGS.ACTOR.IS_EDIT_MODE,
+      false,
+   );
 </script>
 
-{#if $isCharacterCreation}
+{#if $isCharacterCreation && !$isEditMode}
    <div class="character-creation-manager">
       {#if $attributeAssignmentLocked}
          <SkillPointsState {actor} />

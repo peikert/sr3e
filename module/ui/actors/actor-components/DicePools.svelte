@@ -9,9 +9,10 @@ import { buildDicePoolSetup } from "../../../services/combat/procedures/simpleSe
 import { executeProcedure } from "../../../services/combat/orchestration/executeProcedure";
 import { getComposerState, openComposer } from "../../../services/combat/procedures/composerService.svelte";
 import Foldout from "./Foldout.svelte";
-import { canAstrallyProject, isMagicianMagic } from "../../../services/magic/awakenActor";
-import { showAllDicePoolsStore } from "../../../services/settings/dicePoolVisibilitySettings";
 import { computeDerivedDicePoolValue } from "../../../services/combat/poolCalculation";
+import { DICE_POOL_KEYS, getDisabledDicePools, isDicePoolAllowed, type DicePoolKey } from "../../../services/combat/dicePoolPermissions";
+import { FLAGS } from "../../../constants/flags";
+import SectionSelectionMenu from "./SectionSelectionMenu.svelte";
 
 type GarageEntry = { uuid: string; seated: boolean; vcrId: string; jackedIn: boolean };
 
@@ -20,6 +21,8 @@ const actor = untrack(() => p.actor);
 const storeManager: IStoreManager = StoreManager.Instance as IStoreManager;
 
 const composerState = getComposerState((actor as any).id);
+const disabledDicePoolsStore = storeManager.GetFlagStore<unknown>(actor, FLAGS.ACTOR.DISABLED_DICE_POOLS, undefined);
+const isEditMode = storeManager.GetFlagStore<boolean>(actor, FLAGS.ACTOR.IS_EDIT_MODE, false);
 
 const localization = $derived(CONFIG.SR3E.DICE_POOLS);
 
@@ -32,6 +35,7 @@ const quickness = storeManager.GetSimpleStatROStore(actor, "attributes.quickness
 const strength = storeManager.GetSimpleStatROStore(actor, "attributes.strength");
 const reaction = storeManager.GetSimpleStatROStore(actor, "attributes.reaction");
 const magic = storeManager.GetSimpleStatROStore(actor, "attributes.magic");
+const initiationGrade = storeManager.GetSimpleStatROStore(actor, "attributes.initiationGrade");
 
 const combatValueMod = storeManager.GetSimpleStatROStore(actor, "dicePools.combat");
 const combatSpent = storeManager.GetRWStore<number>(actor, "dicePools.combat.spent");
@@ -44,6 +48,9 @@ const controlValue = storeManager.GetRWStore<number>(actor, "dicePools.control.v
 const astralValueMod = storeManager.GetSimpleStatROStore(actor, "dicePools.astral");
 const astralSpent = storeManager.GetRWStore<number>(actor, "dicePools.astral.spent");
 const astralValue = storeManager.GetRWStore<number>(actor, "dicePools.astral.value");
+const astralCombatValueMod = storeManager.GetSimpleStatROStore(actor, "dicePools.astralCombat");
+const astralCombatSpent = storeManager.GetRWStore<number>(actor, "dicePools.astralCombat.spent");
+const astralCombatValue = storeManager.GetRWStore<number>(actor, "dicePools.astralCombat.value");
 
 const spellValueMod = storeManager.GetSimpleStatROStore(actor, "dicePools.spell");
 const spellSpent = storeManager.GetRWStore<number>(actor, "dicePools.spell.spent");
@@ -54,7 +61,9 @@ const athleticsValue = storeManager.GetRWStore<number>(actor, "dicePools.athleti
 const socialValueMod = storeManager.GetSimpleStatROStore(actor, "dicePools.social");
 const socialSpent = storeManager.GetRWStore<number>(actor, "dicePools.social.spent");
 const socialValue = storeManager.GetRWStore<number>(actor, "dicePools.social.value");
-const isBurnedOut = storeManager.GetRWStore<boolean>(actor, "attributes.isBurnedOut");
+const taskValueMod = storeManager.GetSimpleStatROStore(actor, "dicePools.task");
+const taskSpent = storeManager.GetRWStore<number>(actor, "dicePools.task.spent");
+const taskValue = storeManager.GetRWStore<number>(actor, "dicePools.task.value");
 
 const hackingValueMod = storeManager.GetSimpleStatROStore(actor, "dicePools.hacking");
 const hackingSpent = storeManager.GetRWStore<number>(actor, "dicePools.hacking.spent");
@@ -63,27 +72,23 @@ const hackingValue = storeManager.GetRWStore<number>(actor, "dicePools.hacking.v
 const combatAvail = $derived(Math.max(0, $combatValueMod - $combatSpent));
 const controlAvail = $derived(Math.max(0, $controlValueMod - $controlSpent));
 const astralAvail = $derived(Math.max(0, $astralValueMod - $astralSpent));
+const astralCombatAvail = $derived(Math.max(0, $astralCombatValueMod - $astralCombatSpent));
 const spellAvail = $derived(Math.max(0, $spellValueMod - $spellSpent));
 const athleticsAvail = $derived(Math.max(0, $athleticsValueMod - $athleticsSpent));
 const socialAvail = $derived(Math.max(0, $socialValueMod - $socialSpent));
+const taskAvail = $derived(Math.max(0, $taskValueMod - $taskSpent));
 const hackingAvail = $derived(Math.max(0, $hackingValueMod - $hackingSpent));
-const alwaysShowMainPools = $derived($showAllDicePoolsStore);
+const poolMenuOptions = $derived(DICE_POOL_KEYS.map((key) => ({
+    key,
+    label: localize(localization[key]),
+    checked: isDicePoolAllowed($disabledDicePoolsStore, key),
+    ...(key === "task" ? { value: $taskValue } : {}),
+})));
 
-let hasRiggerInterface = $state(false);
-let hasHackerInterface = $state(false);
-let magicItem = $state<Item | null>(null);
 let focusPools = $state<{ id: string; name: string; available: number }[]>([]);
 
 const isShoppingState = storeManager.GetFlagStore<boolean>(actor, "isShoppingState", false);
 const attributePreview = storeManager.GetShallowStore<any>(actor, "shoppingAttributePreview", { active: false, values: {} });
-
-const isAwakened = $derived(
-    $magic > 0 &&
-    magicItem !== null &&
-    !$isBurnedOut,
-);
-const hasSpellPool = $derived(isAwakened && isMagicianMagic(magicItem));
-const hasAstralPool = $derived(isAwakened && canAstrallyProject(magicItem));
 
 onDestroy(() => {
     Hooks.off("createItem", createHookId);
@@ -101,7 +106,6 @@ function isUsableFocus(item: any): boolean {
 
 function rebuildFocusPools() {
     const items = [...((actor as any).items ?? [])];
-    magicItem = items.find((item: Item) => item.type === "magic") ?? null;
     focusPools = items
         .filter(isUsableFocus)
         .map((item: any) => {
@@ -120,7 +124,6 @@ rebuildFocusPools();
 function rebuildHackerInterface() {
     const items = [...((actor as any).items ?? [])];
     const jackedDeck = items.find((item: any) => item.type === "cyberdeck" && item.system?.jackedIn) ?? null;
-    hasHackerInterface = !!jackedDeck;
     hackingValue.set(jackedDeck ? Number(jackedDeck.system?.derived?.hackingPool ?? 0) : 0);
 }
 
@@ -136,7 +139,8 @@ const createHookId = Hooks.on("createItem", onItemChange);
 const updateHookId = Hooks.on("updateItem", onItemChange);
 const deleteHookId = Hooks.on("deleteItem", onItemChange);
 
-function selectPool(key: string, available: number): void {
+function selectPool(key: DicePoolKey, available: number): void {
+    if (!isDicePoolAllowed($disabledDicePoolsStore, key)) return;
     if (composerState.selectedPoolKey === key) {
         composerState.selectedPoolKey = null;
         composerState.poolAvailable = 0;
@@ -157,7 +161,9 @@ function selectFocus(key: string, available: number): void {
     }
 }
 
-function onPoolCardClick(e: MouseEvent, poolKey: string, title: string, available: number): void {
+function onPoolCardClick(e: MouseEvent, poolKey: DicePoolKey, title: string, available: number): void {
+    if ($isEditMode) return;
+    if (!isDicePoolAllowed($disabledDicePoolsStore, poolKey)) return;
     if (available <= 0) return;
     if (composerState?.isOpen) {
         selectPool(poolKey, available);
@@ -171,7 +177,29 @@ function onPoolCardClick(e: MouseEvent, poolKey: string, title: string, availabl
     }
 }
 
-function poolClass(key: string): string {
+async function togglePoolPermission(poolKey: DicePoolKey): Promise<void> {
+    const disabledPools = getDisabledDicePools($disabledDicePoolsStore);
+    const nextDisabledPools = disabledPools.includes(poolKey)
+        ? disabledPools.filter((key) => key !== poolKey)
+        : [...disabledPools, poolKey];
+
+    try {
+        await actor.update({
+            [`flags.sr3e.${FLAGS.ACTOR.DISABLED_DICE_POOLS}`]: nextDisabledPools,
+        });
+        disabledDicePoolsStore.set(nextDisabledPools);
+    } catch (error) {
+        console.error(`SR3E | Could not change dice pool permission for "${actor.name}"`, error);
+        ui.notifications.error(`Could not change dice pool permission for "${actor.name}". See the console for details.`);
+    }
+}
+
+function poolAllowed(poolKey: DicePoolKey): boolean {
+    return isDicePoolAllowed($disabledDicePoolsStore, poolKey);
+}
+
+function poolClass(key: DicePoolKey): string {
+    if ($isEditMode) return "attribute-value";
     if (!composerState?.isOpen) return "attribute-value button";
     if (composerState.selectedPoolKey === key) return "attribute-value button pool-active";
     return "attribute-value button pool-pick-me";
@@ -193,6 +221,10 @@ function onFocusCardClick(focusPool: { id: string; available: number }): void {
     selectFocus(key, focusPool.available);
 }
 
+function updatePoolValue(key: string, value: number): void {
+    if (key === "task") taskValue.set(value);
+}
+
 $effect(() => {
     const preview = (key: string, fallback: number) =>
         $isShoppingState ? ($attributePreview?.values?.[key] ?? fallback) : fallback;
@@ -206,7 +238,8 @@ $effect(() => {
 
     controlValue.set(computeDerivedDicePoolValue("control", { intelligence: int, quickness: qck, strength: str, willpower: 0, charisma: 0, magic: 0 }));
     combatValue.set(computeDerivedDicePoolValue("combat", { intelligence: int, quickness: qck, strength: str, willpower: wil, charisma: 0, magic: 0 }));
-    astralValue.set(computeDerivedDicePoolValue("astral", { intelligence: int, quickness: 0, strength: str, willpower: wil, charisma: cha, magic: 0 }));
+    astralValue.set(computeDerivedDicePoolValue("astral", { intelligence: int, quickness: 0, strength: str, willpower: wil, charisma: cha, magic: 0, initiationGrade: $initiationGrade }));
+    astralCombatValue.set(computeDerivedDicePoolValue("astralCombat", { intelligence: int, quickness: 0, strength: 0, willpower: wil, charisma: cha, magic: 0 }));
     spellValue.set(computeDerivedDicePoolValue("spell", { intelligence: int, quickness: 0, strength: str, willpower: wil, charisma: 0, magic: mag }));
     athleticsValue.set(computeDerivedDicePoolValue("athletics", { intelligence: 0, quickness: qck, strength: str, willpower: 0, charisma: 0, magic: 0 }));
     socialValue.set(computeDerivedDicePoolValue("social", { intelligence: int, quickness: 0, strength: 0, willpower: 0, charisma: cha, magic: 0 }));
@@ -217,47 +250,74 @@ const garageStore = storeManager.GetROStore<GarageEntry[]>(actor, "garage");
 $effect(() => {
     const riggingEntry = $garageStore.find((entry) => entry.seated && entry.jackedIn) ?? null;
     const rcDeck = riggingEntry ? (actor as any).items?.get(riggingEntry.vcrId) : null;
-    hasRiggerInterface = !!rcDeck;
     controlValue.set(
         rcDeck ? $reaction + Number(rcDeck.system?.level ?? 0) * 2 : 0,
     );
 });
 </script>
 
-<Foldout label={localize(localization.dicePools)}>
+<Foldout label={localize(localization.dicePools)} collapsible={false}>
+    {#snippet headerActions()}
+        {#if $isEditMode}
+            <SectionSelectionMenu
+                label={localize(localization.customizeDisplay)}
+                hint={localize(localization.poolPermissionHint)}
+                options={poolMenuOptions}
+                onToggle={(key) => void togglePoolPermission(key as DicePoolKey)}
+                onValueChange={updatePoolValue}
+            />
+        {/if}
+    {/snippet}
     <div class="stat-card-grid">
-        <StatCard label={localize(localization?.combat)} onclick={(e) => onPoolCardClick(e, "combat", localize(localization?.combat), combatAvail)}>
-            <span class={poolClass("combat")}>{combatAvail}</span>
-        </StatCard>
+        {#if $isEditMode || poolAllowed("combat")}
+            <StatCard label={localize(localization?.combat)} description={localize(localization?.combatDescription)} onclick={!$isEditMode ? (e) => onPoolCardClick(e, "combat", localize(localization?.combat), combatAvail) : undefined}>
+                <span class={poolClass("combat")}>{combatAvail}</span>
+            </StatCard>
+        {/if}
 
-        {#if alwaysShowMainPools || hasRiggerInterface}
-            <StatCard label={localize(localization?.control)} onclick={(e) => onPoolCardClick(e, "control", localize(localization?.control), controlAvail)}>
+        {#if $isEditMode || poolAllowed("control")}
+            <StatCard label={localize(localization?.control)} description={localize(localization?.controlDescription)} onclick={!$isEditMode ? (e) => onPoolCardClick(e, "control", localize(localization?.control), controlAvail) : undefined}>
                 <span class={poolClass("control")}>{controlAvail}</span>
             </StatCard>
         {/if}
 
-        {#if alwaysShowMainPools || hasAstralPool}
-            <StatCard label={localize(localization?.astral)} onclick={(e) => onPoolCardClick(e, "astral", localize(localization?.astral), astralAvail)}>
+        {#if $isEditMode || poolAllowed("astral")}
+            <StatCard label={localize(localization?.astral)} description={localize(localization?.astralDescription)} onclick={!$isEditMode ? (e) => onPoolCardClick(e, "astral", localize(localization?.astral), astralAvail) : undefined}>
                 <span class={poolClass("astral")}>{astralAvail}</span>
             </StatCard>
         {/if}
-        {#if alwaysShowMainPools || hasSpellPool}
-            <StatCard label={localize(localization?.spell)} onclick={(e) => onPoolCardClick(e, "spell", localize(localization?.spell), spellAvail)}>
+        {#if $isEditMode || poolAllowed("astralCombat")}
+            <StatCard label={localize(localization?.astralCombat)} description={localize(localization?.astralCombatDescription)} onclick={!$isEditMode ? (e) => onPoolCardClick(e, "astralCombat", localize(localization?.astralCombat), astralCombatAvail) : undefined}>
+                <span class={poolClass("astralCombat")}>{astralCombatAvail}</span>
+            </StatCard>
+        {/if}
+        {#if $isEditMode || poolAllowed("spell")}
+            <StatCard label={localize(localization?.spell)} description={localize(localization?.spellDescription)} onclick={!$isEditMode ? (e) => onPoolCardClick(e, "spell", localize(localization?.spell), spellAvail) : undefined}>
                 <span class={poolClass("spell")}>{spellAvail}</span>
             </StatCard>
         {/if}
 
-        <StatCard label={localize(localization?.athletics)} onclick={(e) => onPoolCardClick(e, "athletics", localize(localization?.athletics), athleticsAvail)}>
-            <span class={poolClass("athletics")}>{athleticsAvail}</span>
-        </StatCard>
+        {#if $isEditMode || poolAllowed("athletics")}
+            <StatCard label={localize(localization?.athletics)} description={localize(localization?.athleticsDescription)} onclick={!$isEditMode ? (e) => onPoolCardClick(e, "athletics", localize(localization?.athletics), athleticsAvail) : undefined}>
+                <span class={poolClass("athletics")}>{athleticsAvail}</span>
+            </StatCard>
+        {/if}
 
-        <StatCard label={localize(localization?.social)} onclick={(e) => onPoolCardClick(e, "social", localize(localization?.social), socialAvail)}>
-            <span class={poolClass("social")}>{socialAvail}</span>
-        </StatCard>
+        {#if $isEditMode || poolAllowed("social")}
+            <StatCard label={localize(localization?.social)} description={localize(localization?.socialDescription)} onclick={!$isEditMode ? (e) => onPoolCardClick(e, "social", localize(localization?.social), socialAvail) : undefined}>
+                <span class={poolClass("social")}>{socialAvail}</span>
+            </StatCard>
+        {/if}
 
-        {#if alwaysShowMainPools || hasHackerInterface}
-            <StatCard label={localize(localization?.hacking)} onclick={(e) => onPoolCardClick(e, "hacking", localize(localization?.hacking), hackingAvail)}>
+        {#if $isEditMode || poolAllowed("hacking")}
+            <StatCard label={localize(localization?.hacking)} description={localize(localization?.hackingDescription)} onclick={!$isEditMode ? (e) => onPoolCardClick(e, "hacking", localize(localization?.hacking), hackingAvail) : undefined}>
                 <span class={poolClass("hacking")}>{hackingAvail}</span>
+            </StatCard>
+        {/if}
+
+        {#if $isEditMode || poolAllowed("task")}
+            <StatCard label={localize(localization?.task)} description={localize(localization?.taskDescription)} onclick={!$isEditMode ? (e) => onPoolCardClick(e, "task", localize(localization?.task), taskAvail) : undefined}>
+                <span class={poolClass("task")}>{taskAvail}</span>
             </StatCard>
         {/if}
 

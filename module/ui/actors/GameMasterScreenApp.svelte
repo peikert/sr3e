@@ -3,8 +3,9 @@
    import KarmaManager from "./game-master-screen/KarmaManager.svelte";
    import TimeManager from "./game-master-screen/TimeManager.svelte";
    import PoolManager from "./game-master-screen/PoolManager.svelte";
+   import EditModeManager from "./game-master-screen/EditModeManager.svelte";
 
-   let activeTab = $state<"karma" | "pools">("karma");
+   let activeTab = $state<"karma" | "pools" | "edit">("karma");
 </script>
 
 <div class="game-master-screen">
@@ -23,13 +24,21 @@
                class:active={activeTab === "pools"}
                onclick={() => (activeTab = "pools")}
             ><span>Dice Pools</span></button>
+            <button
+               type="button"
+               class="skills-register-tab"
+               class:active={activeTab === "edit"}
+               onclick={() => (activeTab = "edit")}
+            ><span>Edit Mode</span></button>
          </div>
          <div class="skills-content">
             <div class="skills-content-inner">
                {#if activeTab === "karma"}
                   <KarmaManager />
-               {:else}
+               {:else if activeTab === "pools"}
                   <PoolManager />
+               {:else}
+                  <EditModeManager />
                {/if}
             </div>
          </div>

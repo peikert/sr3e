@@ -9,6 +9,7 @@ import { BuyPowerPointsDialogApp } from "../../../sheets/actors/BuyPowerPointsDi
 import { SpendPowerPointsDialogApp } from "../../../sheets/actors/SpendPowerPointsDialogApp";
 import InventoryCard from "./inventory/InventoryCard.svelte";
 import FilterToggle from "./inventory/FilterToggle.svelte";
+import FreeItemButton from "./FreeItemButton.svelte";
 
 const p = $props<{ actor: Actor; items: Item[]; rowView?: boolean }>();
 const actor = untrack(() => p.actor);
@@ -70,6 +71,11 @@ $effect(() => {
 <div class="grimoire-component">
    <div class="asset-category-container static-full-width grimoire-category">
       <div class="asset-masonry-background-layer"></div>
+      <FreeItemButton
+         {actor}
+         buttonLabel="Add free spell"
+         options={[{ type: "spell", label: "Spell" }]}
+      />
       <FilterToggle
          bind:checked={isFavorite}
          label={localize(CONFIG.SR3E.INVENTORY.favourites)}

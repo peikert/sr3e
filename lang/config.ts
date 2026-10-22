@@ -1,4 +1,4 @@
-import { ATTRIBUTES_KEYS, CREATION_KEYS, DICE_POOLS_KEYS, HEALTH_KEYS, KARMA_KEYS, MOVEMENT_KEYS, PROFILE_KEYS } from "./config/AttributeComponentsConfig";
+import { ATTRIBUTES_KEYS, CHARACTER_SHEET_KEYS, CREATION_KEYS, DICE_POOLS_KEYS, GENERAL_KEYS, HEALTH_KEYS, KARMA_KEYS, MOVEMENT_KEYS, PROFILE_KEYS } from "./config/AttributeComponentsConfig";
 import { CHARACTER_KEYS, GMSCREEN_KEYS, ACTOR_TYPE_KEYS } from "./config/ActorConfig";
 import { METATYPE_KEYS } from "./config/MetaTypeConfig";
 import { COMMON_KEYS, MODAL_KEYS } from "./config/CommonConfig";
@@ -47,10 +47,12 @@ export function createCategory<T extends readonly string[]>(category: string, ke
 
 export const sr3e = {
   ATTRIBUTES: createCategory("attributes", ATTRIBUTES_KEYS),
+  CHARACTER_SHEET: createCategory("characterSheet", CHARACTER_SHEET_KEYS),
   CHARACHTER: createCategory("character", CHARACTER_KEYS),
   CREATION: createCategory("creation", CREATION_KEYS),
   COMMON: createCategory("common", COMMON_KEYS),
   DICE_POOLS: createCategory("dicePools", DICE_POOLS_KEYS),
+  GENERAL: createCategory("general", GENERAL_KEYS),
   HEALTH: createCategory("health", HEALTH_KEYS),
   KARMA: createCategory("karma", KARMA_KEYS),
   MOVEMENT: createCategory("movement", MOVEMENT_KEYS),

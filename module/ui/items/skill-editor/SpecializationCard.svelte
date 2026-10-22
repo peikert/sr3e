@@ -9,7 +9,6 @@
         isDeletable = false,
         isIncrementDisabled = false,
         ondelete,
-        onchange,
         onincrement,
         ondecrement,
     }: {
@@ -21,34 +20,11 @@
         isDeletable?: boolean;
         isIncrementDisabled?: boolean;
         ondelete?: (spec: { name: string; value: number }) => void;
-        onchange?: () => void;
         onincrement?: (spec: { name: string; value: number }) => void;
         ondecrement?: (spec: { name: string; value: number }) => void;
     } = $props();
     const actor = untrack(() => _actor);
     const skill = untrack(() => _skill);
-
-    let liveText = $state(specialization.name);
-
-    $effect(() => {
-        if (liveText !== specialization.name) {
-            liveText = specialization.name;
-        }
-    });
-
-    function handleInput(e: Event): void {
-        const target = e.target as HTMLElement;
-        liveText = target.innerText;
-        specialization.name = liveText;
-        onchange?.();
-    }
-
-    function handleKeyDown(e: KeyboardEvent): void {
-        if (e.key === "Enter") {
-            e.preventDefault();
-            (e.target as HTMLElement).blur();
-        }
-    }
 
     function deleteThis(): void {
         ondelete?.(specialization);
@@ -66,15 +42,7 @@
 <div class="specialization-card-row">
     <div class="skill-specialization-card">
         <div class="specialization-background"></div>
-        <div
-            contenteditable={true}
-            class="specialization-name"
-            role="textbox"
-            tabindex={0}
-            aria-label="Specialization name"
-            oninput={handleInput}
-            onkeydown={handleKeyDown}
-        >{specialization.name}</div>
+        <div class="specialization-name">{specialization.name}</div>
         <h1 class="embedded-value no-margin">{specialization.value}</h1>
     </div>
 

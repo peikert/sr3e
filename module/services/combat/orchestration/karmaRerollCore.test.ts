@@ -40,7 +40,7 @@ describe("karmaBuySuccess", () => {
         expect(result).toEqual({
             ok: true,
             results: [{ result: 6 }, { result: 4, bought: true }],
-            karmaUpdate: { "system.karma.karmaPool.value": 4, "system.karma.karmaPoolCeiling": 4 },
+            karmaUpdate: { "system.karma.karmaPool.value": 4, "system.karma.karmaPoolCeiling": 4, "system.karma.burnedKarma": 1 },
         });
         expect(a.update).not.toHaveBeenCalled();
     });

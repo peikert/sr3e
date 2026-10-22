@@ -1,6 +1,7 @@
 <script lang="ts">
 import {
     DEFAULT_WINDOW_FOCUS_BLUR_PX,
+    DEFAULT_WINDOW_FOCUS_DESATURATION,
     DEFAULT_WINDOW_FOCUS_OPACITY_PERCENT,
     DEFAULT_WINDOW_FOCUS_SHRINK_PERCENT,
     MAX_WINDOW_FOCUS_BLUR_PX,
@@ -14,15 +15,18 @@ import {
     getWindowFocusShrinkPercent,
     resetWindowFocusBlur,
     setWindowFocusBlur,
+    setWindowFocusDesaturation,
     setWindowFocusOpacity,
     setWindowFocusOpacityPercent,
     setWindowFocusShrink,
     setWindowFocusShrinkPercent,
     windowFocusOpacitySetting,
+    windowFocusDesaturationSetting,
     windowFocusShrinkSetting,
 } from "../../services/settings/windowFocusBlurRuntime";
 
 let blurPx = $state(getWindowFocusBlur());
+let desaturationEnabled = $state(windowFocusDesaturationSetting());
 let shrinkEnabled = $state(windowFocusShrinkSetting());
 let shrinkPercent = $state(getWindowFocusShrinkPercent());
 let opacityEnabled = $state(windowFocusOpacitySetting());
@@ -37,6 +41,11 @@ async function updateBlur(value: unknown): Promise<void> {
 async function resetBlur(): Promise<void> {
     await resetWindowFocusBlur();
     blurPx = DEFAULT_WINDOW_FOCUS_BLUR_PX;
+}
+
+async function updateDesaturationEnabled(value: boolean): Promise<void> {
+    desaturationEnabled = value;
+    await setWindowFocusDesaturation(desaturationEnabled);
 }
 
 async function updateShrinkEnabled(value: boolean): Promise<void> {
@@ -81,6 +90,19 @@ async function updateOpacityPercent(value: unknown): Promise<void> {
             <button type="button" onclick={resetBlur}>Reset</button>
         </div>
         <p class="hint">Blur applied to unfocused application windows. Set to 0px to disable blur.</p>
+    </div>
+
+    <div class="form-group">
+        <label for="sr3e-window-focus-desaturation-enabled">Desaturate Unfocused Windows</label>
+        <div class="form-fields">
+            <input
+                id="sr3e-window-focus-desaturation-enabled"
+                type="checkbox"
+                checked={desaturationEnabled}
+                onchange={(event) => updateDesaturationEnabled((event.currentTarget as HTMLInputElement).checked)}
+            />
+        </div>
+        <p class="hint">Reduces the color saturation of unfocused application windows. Default: {DEFAULT_WINDOW_FOCUS_DESATURATION ? "On" : "Off"}.</p>
     </div>
 
     <div class="form-group">

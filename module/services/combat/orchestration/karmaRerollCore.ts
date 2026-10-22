@@ -1,8 +1,10 @@
 import { SR3ERoll } from "./SR3ERoll";
 import type { DieEntry } from "../../../ui/combat/chat/renderRollSummary";
+import { getMetatypeKarmaFactor, resolveBurnedKarma } from "../../karma/karmaPoolMath";
 
 export type KarmaActor = {
-    system?: { karma?: { karmaPool?: { value?: number }; karmaPoolCeiling?: number } };
+    system?: { karma?: { karmaPool?: { value?: number }; karmaPoolCeiling?: number; lifetimeKarma?: number; burnedKarma?: number | null } };
+    items?: Iterable<{ type: string; system?: unknown }>;
     update?: (data: Record<string, unknown>, opts?: Record<string, unknown>) => Promise<unknown>;
 };
 
@@ -67,6 +69,7 @@ export async function karmaBuySuccess(actor: KarmaActor, results: DieEntry[], tn
     }
 
     const ceiling = actor.system?.karma?.karmaPoolCeiling ?? kpBalance;
+    const burned = resolveBurnedKarma(actor.system?.karma, getMetatypeKarmaFactor(actor));
 
     return {
         ok: true,
@@ -74,6 +77,7 @@ export async function karmaBuySuccess(actor: KarmaActor, results: DieEntry[], tn
         karmaUpdate: {
             "system.karma.karmaPool.value": kpBalance - 1,
             "system.karma.karmaPoolCeiling": Math.max(0, ceiling - 1),
+            "system.karma.burnedKarma": burned + 1,
         },
     };
 }

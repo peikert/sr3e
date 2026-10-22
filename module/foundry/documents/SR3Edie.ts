@@ -32,10 +32,7 @@ export default class SR3Edie extends foundry.dice.terms.Die {
             return this;
         }
 
-        const capStr = EXPLODE_PATTERN.exec(explodeMod)?.[1] ?? "";
-        const cap = capStr.length > 0 ? Math.max(2, parseInt(capStr, 10)) : Infinity;
-
-        self.results = accumulate(pool, cap);
+        self.results = accumulate(pool);
         return this;
     }
 

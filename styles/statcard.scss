@@ -126,6 +126,26 @@
 	text-shadow: 0 0 1px rgba(0, 255, 200, 0.25);
 }
 
+.general-stat-input {
+	width: 4rem;
+	padding: 0;
+	border: 1px solid rgba(0, 255, 200, 0.45);
+	border-radius: 2px;
+	background: rgb(17 17 17);
+	color: #fff;
+}
+
+.task-pool-value-input {
+	width: 2.5rem;
+	min-width: 0;
+	height: 1.35rem;
+	padding: 0 0.15rem;
+	text-align: center;
+	color: var(--text-color, #e8f3ff);
+	background: rgb(17, 17, 17);
+	border: 1px solid rgba(0, 255, 200, 0.45);
+}
+
 .attribute-card-outline:has(.pool-active) {
 	cursor: pointer;
 	transition: transform 0.2s ease-out;

@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onDestroy, onMount, untrack } from "svelte";
     import { derived, get } from "svelte/store";
+    import { FLAGS } from "../../../constants/flags";
     import { localize } from "../../../services/utilities";
     import { StoreManager } from "../../../utilities/StoreManager.svelte";
     import type { IStoreManager } from "../../../utilities/IStoreManager";
@@ -27,7 +28,8 @@
 
     const isCreation = storeManager.GetFlagStore<boolean>(actor, "isCharacterCreation", false);
     const isShoppingState = storeManager.GetFlagStore<boolean>(actor, "isShoppingState", false);
-    const isKarmaMode = derived([isShoppingState, isCreation], ([$s, $c]) => $s && !$c);
+    const isEditMode = storeManager.GetFlagStore<boolean>(actor, FLAGS.ACTOR.IS_EDIT_MODE, false);
+    const isKarmaMode = derived([isShoppingState, isCreation, isEditMode], ([$s, $c, $e]) => $s && !$c && !$e);
 
     const valueStore = storeManager.GetRWStore<number>(skill, "activeSkill.value");
     const specializationsStore = storeManager.GetRWStore<Array<{ name: string; value: number }>>(skill, "activeSkill.specializations");
@@ -47,11 +49,12 @@
     );
     const snapshotValue = $derived($skillKarmaRegistry[skill.id!]?.snapshot.value ?? $valueStore);
     const sessionCost = $derived($skillKarmaRegistry[skill.id!]?.stagedSpent ?? 0);
-    const canIncrSkill = $derived($isKarmaMode && remainingKarma >= karmaService.calcSkillCost($valueStore + 1, linkedAttrRating, IS_ACTIVE));
+    const canIncrSkill = $derived($isEditMode || ($isKarmaMode && remainingKarma >= karmaService.calcSkillCost($valueStore + 1, linkedAttrRating, IS_ACTIVE)));
     const canDecrSkill = $derived(
-        $isKarmaMode &&
-        $valueStore > snapshotValue &&
-        $specializationsStore.length <= ($skillKarmaRegistry[skill.id!]?.snapshot.specializations.length ?? $specializationsStore.length)
+        ($isEditMode && $valueStore > 0)
+        || ($isKarmaMode &&
+            $valueStore > snapshotValue &&
+            $specializationsStore.length <= ($skillKarmaRegistry[skill.id!]?.snapshot.specializations.length ?? $specializationsStore.length))
     );
     const canAddSpecKarma = $derived(
         $specializationsStore.length < $valueStore &&
@@ -67,6 +70,7 @@
     const disableValueControls = $derived($isCreation && $specializationsStore.length > 0);
 
     onMount(() => {
+        if (get(isEditMode)) return;
         if (get(isKarmaMode)) karmaService.startSkillSession(actor, skill);
         else if (get(isCreation)) spendingService.startSession(actor, skill, SKILL_CATEGORY);
     });
@@ -74,6 +78,10 @@
     $effect(() => {
         if (app) {
             app.requestCommit = () => {
+                if (get(isEditMode)) {
+                    committed = true;
+                    return;
+                }
                 if (get(isKarmaMode)) karmaService.commitSkillSession(actor, skill.id!);
                 else if (get(isCreation)) spendingService.commitSession(actor, skill);
                 committed = true;
@@ -82,6 +90,10 @@
     });
 
     function increment(): void {
+        if ($isEditMode) {
+            $valueStore += 1;
+            return;
+        }
         if (get(isKarmaMode)) {
             if (!karmaService.canStageSkillIncrement(actor, skill, linkedAttrRating, IS_ACTIVE)) return;
             karmaService.stageSkillIncrement(actor, skill, linkedAttrRating, IS_ACTIVE);
@@ -93,6 +105,10 @@
     }
 
     function decrement(): void {
+        if ($isEditMode) {
+            if ($valueStore > 0) $valueStore -= 1;
+            return;
+        }
         if (get(isKarmaMode)) {
             if (!karmaService.canStageSkillDecrement(actor, skill)) return;
             karmaService.stageSkillDecrement(actor, skill, linkedAttrRating, IS_ACTIVE);
@@ -128,12 +144,20 @@
             return;
         }
         $specializationsStore = $specializationsStore.filter((s) => s !== spec);
-        if ($isCreation) $valueStore += 1;
+        if ($isCreation && !$isEditMode) $valueStore += 1;
     }
 
     function handleSpecIncrement(specIndex: number): void {
         if (!karmaService.canStageSpecIncrement(actor, skill, specIndex, linkedAttrRating, IS_ACTIVE)) return;
         karmaService.stageSpecIncrement(actor, skill, specIndex, linkedAttrRating, IS_ACTIVE);
+    }
+
+    function adjustSpecialization(specIndex: number, delta: number): void {
+        $specializationsStore = $specializationsStore.map((specialization, index) =>
+            index === specIndex
+                ? { ...specialization, value: Math.max(0, specialization.value + delta) }
+                : specialization
+        );
     }
 
     async function deleteSkill(): Promise<void> {
@@ -161,7 +185,7 @@
     }
 
     onDestroy(() => {
-        if (!committed) {
+        if (!committed && !get(isEditMode)) {
             if (get(isKarmaMode)) karmaService.cancelSkillSession(actor, skill);
             else if (get(isCreation)) spendingService.cancelSession(actor, skill, SKILL_CATEGORY);
         }
@@ -197,23 +221,23 @@
                     class="skill-hud-btn"
                     aria-label="Decrease skill"
                     onclick={decrement}
-                    disabled={$isKarmaMode ? !canDecrSkill : disableValueControls}
+                    disabled={$isKarmaMode ? !canDecrSkill : ($isEditMode ? !canDecrSkill : disableValueControls)}
                 ><i class="fa-solid fa-minus"></i></button>
                 <button
                     type="button"
                     class="skill-hud-btn"
                     aria-label="Increase skill"
                     onclick={increment}
-                    disabled={$isKarmaMode ? !canIncrSkill : disableValueControls}
+                    disabled={$isKarmaMode ? !canIncrSkill : ($isEditMode ? !canIncrSkill : disableValueControls)}
                 ><i class="fa-solid fa-plus"></i></button>
                 <button
                     type="button"
                     class="skill-hud-btn"
                     aria-label="Add specialization"
                     onclick={addSpecialization}
-                    disabled={$isKarmaMode
+                    disabled={$isEditMode || ($isKarmaMode
                         ? !canAddSpecKarma
-                        : ($valueStore <= 1 || $specializationsStore.length > 0)}
+                        : ($valueStore <= 1 || $specializationsStore.length > 0))}
                 ><i class="fa-solid fa-code-fork"></i></button>
                 <button
                     type="button"
@@ -235,13 +259,13 @@
                         bind:specialization={$specializationsStore[i]!}
                         {actor}
                         {skill}
-                        isCreationMode={$isCreation}
+                        isCreationMode={$isCreation && !$isEditMode}
                         isKarmaMode={$isKarmaMode}
                         isDeletable={$isKarmaMode && karmaService.canDeleteSessionSpec(actor, skill, i)}
                         isIncrementDisabled={specIncrDisabled[i] ?? false}
                         ondelete={deleteSpecialization}
-                        onchange={() => { $specializationsStore = [...$specializationsStore]; }}
-                        onincrement={$isKarmaMode ? () => handleSpecIncrement(i) : undefined}
+                        onincrement={$isEditMode ? () => adjustSpecialization(i, 1) : ($isKarmaMode ? () => handleSpecIncrement(i) : undefined)}
+                        ondecrement={$isEditMode ? () => adjustSpecialization(i, -1) : undefined}
                     />
                 {/each}
             </div>

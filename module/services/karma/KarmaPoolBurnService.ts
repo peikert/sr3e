@@ -1,5 +1,6 @@
 import { get } from "svelte/store";
 import { StoreManager } from "../../utilities/StoreManager.svelte";
+import { getMetatypeKarmaFactor, resolveBurnedKarma } from "./karmaPoolMath";
 
 export class KarmaPoolBurnService {
     static #instance: KarmaPoolBurnService | null = null;
@@ -24,8 +25,12 @@ export class KarmaPoolBurnService {
     burn(actor: Actor): void {
         const poolStore = StoreManager.Instance.GetRWStore<number>(actor, "karma.karmaPool.value");
         const ceilingStore = StoreManager.Instance.GetRWStore<number>(actor, "karma.karmaPoolCeiling");
+        const burnedStore = StoreManager.Instance.GetRWStore<number | null>(actor, "karma.burnedKarma");
+        const karma = (actor.system as { karma?: Parameters<typeof resolveBurnedKarma>[0] }).karma;
+        const burned = resolveBurnedKarma(karma, getMetatypeKarmaFactor(actor as any));
         poolStore.set(get(poolStore) - 1);
-        ceilingStore.set(get(ceilingStore) - 1);
+        ceilingStore.set(Math.max(0, get(ceilingStore) - 1));
+        burnedStore.set(burned + 1);
         void this.#postChat(actor, CONFIG.SR3E.KARMA.burnKarmaPoolChat);
     }
 

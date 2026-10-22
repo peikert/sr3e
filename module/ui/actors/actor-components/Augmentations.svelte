@@ -5,6 +5,7 @@ import { localize } from "../../../services/utilities";
 import { StoreManager } from "../../../utilities/StoreManager.svelte";
 import InventoryCard from "./inventory/InventoryCard.svelte";
 import FilterToggle from "./inventory/FilterToggle.svelte";
+import FreeItemButton from "./FreeItemButton.svelte";
 
 const p = $props<{ actor: Actor; items: Item[]; rowView?: boolean }>();
 const actor = untrack(() => p.actor);
@@ -47,6 +48,14 @@ $effect(() => {
 <div class="augmentations-component">
    <div class="asset-category-container static-full-width augmentations-category">
       <div class="asset-masonry-background-layer"></div>
+      <FreeItemButton
+         {actor}
+         buttonLabel="Add free augmentation"
+         options={[
+            { type: "augmentation", label: "Cyberware", system: { category: "cyberware" } },
+            { type: "augmentation", label: "Bioware", system: { category: "bioware" } },
+         ]}
+      />
       <FilterToggle
          bind:checked={isFavorite}
          label={localize(CONFIG.SR3E.INVENTORY.favourites)}

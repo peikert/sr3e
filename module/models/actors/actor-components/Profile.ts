@@ -1,11 +1,22 @@
 type ProfileSchema = {
   names: ArrayField<SchemaField<{ alias: StringField }>>;
   metaType: StringField;
+  realName: StringField;
   age: NumberField;
   weight: NumberField;
   height: NumberField;
-  quote: StringField;
-  isDetailsOpen: BooleanField;
+  eyeColor: StringField;
+  hairColor: StringField;
+  streetReputation: NumberField;
+  publicReputation: NumberField;
+  strengthsWeaknesses: StringField;
+  notes: StringField;
+  connections: ArrayField<SchemaField<{
+    name: StringField;
+    connection: NumberField;
+    loyalty: NumberField;
+    notes: StringField;
+  }>>;
 };
 
 export default class ProfileModel extends foundry.abstract.DataModel<
@@ -29,6 +40,10 @@ export default class ProfileModel extends foundry.abstract.DataModel<
         required: false,
         initial: "",
       }),
+      realName: new StringField({
+        required: false,
+        initial: "",
+      }),
 
       age: new NumberField({
         required: false,
@@ -46,16 +61,36 @@ export default class ProfileModel extends foundry.abstract.DataModel<
         initial: 0,
         integer: true,
       }),
-      quote: new StringField({
+      eyeColor: new StringField({ required: false, initial: "" }),
+      hairColor: new StringField({ required: false, initial: "" }),
+      streetReputation: new NumberField({
         required: false,
-        initial: "Alea iacta es",
+        initial: 0,
+        integer: true,
+      }),
+      publicReputation: new NumberField({
+        required: false,
+        initial: 0,
+        integer: true,
+      }),
+      strengthsWeaknesses: new StringField({
+        required: false,
+        initial: "",
+      }),
+      notes: new StringField({
+        required: false,
+        initial: "",
+      }),
+      connections: new ArrayField(new SchemaField({
+        name: new StringField({ required: false, initial: "" }),
+        connection: new NumberField({ required: false, integer: true, min: 0, initial: 1 }),
+        loyalty: new NumberField({ required: false, integer: true, min: 0, initial: 1 }),
+        notes: new StringField({ required: false, initial: "" }),
+      }), {
+        required: true,
+        initial: [],
       }),
 
-      // Persistent boolean for the panel state
-      isDetailsOpen: new BooleanField({
-        required: false,
-        initial: false,
-      }),
     };
   }
 }

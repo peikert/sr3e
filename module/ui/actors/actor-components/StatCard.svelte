@@ -8,11 +8,12 @@ import FieldLabel from "../../common-components/FieldLabel.svelte";
 
 interface Props {
    label: string;
+   description?: string;
    children?: Snippet;
    onclick?: (e: MouseEvent) => void;
 }
 
-let { label, children, onclick }: Props = $props();
+let { label, description, children, onclick }: Props = $props();
 </script>
 
 <div class="stat-card-wrapper">
@@ -22,6 +23,7 @@ let { label, children, onclick }: Props = $props();
          class="attribute-card-outline{onclick ? ' rollable' : ''}"
          role={onclick ? 'button' : undefined}
          tabindex={onclick ? 0 : undefined}
+         title={description}
          {onclick}
          onkeydown={onclick ? (e) => (e.key === 'Enter' || e.key === ' ') && onclick(new MouseEvent('click')) : undefined}
       >

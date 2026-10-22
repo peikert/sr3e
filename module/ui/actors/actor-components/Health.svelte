@@ -33,7 +33,15 @@ const isDead = $derived($overflow > $body);
 
 const localization = $derived(CONFIG.SR3E.HEALTH);
 const severityLabels = ["light", "medium", "serious", "deadly"];
+const severityAbbreviations = ["L", "M", "S", "D"];
 const severityIndices = [0, 2, 5, 9];
+
+function severityForDamageIndex(index: number): string {
+   if (index >= severityIndices[3]!) return severityLabels[3]!;
+   if (index >= severityIndices[2]!) return severityLabels[2]!;
+   if (index >= severityIndices[1]!) return severityLabels[1]!;
+   return severityLabels[0]!;
+}
 
 $effect(() => {
    if ($disableEcgStore) {
@@ -66,7 +74,7 @@ $effect(() => {
 });
 $effect(() => {
    const calculatedPenalty = ecgService
-      ? ecgService.calculatePenalty($stun, $physical)
+      ? ecgService.calculatePenalty($stun, $physical, $overflow, $body)
       : calculateHealthPenalty($stun, $physical);
    penalty.set(calculatedPenalty);
 });
@@ -92,7 +100,13 @@ function decrementOverflow() {
    overflow.set(Math.max($overflow - 1, 0));
 }
 
-function revive() {
+async function revive() {
+   const confirmed = await foundry.applications.api.DialogV2.confirm({
+      window: { title: localize(localization?.reviveConfirm) },
+      content: `<p>${localize(localization?.miraculousSurvivalConfirm)}</p>`,
+   });
+   if (!confirmed) return;
+
    KarmaPoolBurnService.Instance().burnAll(actor);
    overflow.set(0);
    miraculousSurvival.set(true);
@@ -119,57 +133,48 @@ function handleButtonKeypress(e: KeyboardEvent, fn: () => void) {
 
    <div class="condition-monitor">
       <div class="condition-meter">
-         <i
-            class={`fa-solid fa-heart-circle-bolt miraculous-survival-icon${$miraculousSurvival ? " used" : ""}${isDead && !$miraculousSurvival ? " active" : ""}`}
-            role="button"
-            tabindex={isDead && !$miraculousSurvival ? 0 : -1}
-            aria-label={localize(localization?.miraculousSurvival)}
-            aria-disabled={!isDead || $miraculousSurvival}
-            onclick={isDead && !$miraculousSurvival ? revive : undefined}
-            onkeydown={isDead && !$miraculousSurvival ? (e) => handleButtonKeypress(e, revive) : undefined}
-         ></i>
-<div class="stun-damage">
+         <div class="stun-damage">
             <h3 class="no-margin checkbox-label">{localize(localization?.stun)}</h3>
             {#each stunBoxes as checked, i}
-               <div class="damage-input">
+               <div class="damage-input" style={`grid-column: ${i + 2}; grid-row: 2;`}>
                   <input
-                     class="checkbox"
+                     class={`checkbox severity-${severityForDamageIndex(i)}`}
                      type="checkbox"
                      id={`healthBox${i + 1}`}
                      {checked}
                      onchange={(e) => toggle(i, true, (e.target as HTMLInputElement).checked)}
                   />
                   {#if severityIndices.includes(i)}
-                     <div class="damage-description stun">
-                        <h4 class={`no-margin ${checked ? "lit" : "unlit"}`}>
-                           {localize(localization?.[severityLabels[severityIndices.indexOf(i)] as keyof typeof localization] || "")}
-                        </h4>
-                     </div>
+                     {@const severity = severityLabels[severityIndices.indexOf(i)]}
+                     <h3 class={`no-margin checkbox-label damage-description severity-${severity}`}
+                        title={localize(localization?.[severity as keyof typeof localization] || "")}>
+                        {severityAbbreviations[severityIndices.indexOf(i)]}
+                     </h3>
                   {/if}
                </div>
             {/each}
          </div>
-<div class="physical-damage">
+         <div class="physical-damage">
             <h3 class="no-margin checkbox-label">{localize(localization?.physical)}</h3>
             {#each physicalBoxes as checked, i}
-               <div class="damage-input">
+               <div class="damage-input" style={`grid-column: ${i + 2}; grid-row: 2;`}>
                   <input
-                     class="checkbox"
+                     class={`checkbox severity-${severityForDamageIndex(i)}`}
                      type="checkbox"
                      id={`healthBox${i + 11}`}
                      {checked}
                      onchange={(e) => toggle(i, false, (e.target as HTMLInputElement).checked)}
                   />
                   {#if severityIndices.includes(i)}
-                     <div class="damage-description physical">
-                        <h4 class={`no-margin ${checked ? "lit" : "unlit"}`}>
-                           {localize(localization?.[severityLabels[severityIndices.indexOf(i)] as keyof typeof localization] || "")}
-                        </h4>
-                     </div>
+                     {@const severity = severityLabels[severityIndices.indexOf(i)]}
+                     <h3 class={`no-margin checkbox-label damage-description severity-${severity}`}
+                        title={localize(localization?.[severity as keyof typeof localization] || "")}>
+                        {severityAbbreviations[severityIndices.indexOf(i)]}
+                     </h3>
                   {/if}
                </div>
             {/each}
-<div class="damage-control">
+            <div class="damage-control" style="grid-column: 12; grid-row: 2;">
                <div class="overflow-button">
                   <i
                      class="fa-solid fa-plus"
@@ -181,8 +186,7 @@ function handleButtonKeypress(e: KeyboardEvent, fn: () => void) {
                   ></i>
                </div>
             </div>
-
-            <div class="damage-control">
+            <div class="damage-control" style="grid-column: 13; grid-row: 2;">
                <div class="overflow-button">
                   <i
                      class="fa-solid fa-minus"
@@ -194,6 +198,15 @@ function handleButtonKeypress(e: KeyboardEvent, fn: () => void) {
                   ></i>
                </div>
             </div>
+            <i
+               class={`fa-solid fa-heart-circle-bolt miraculous-survival-icon${$miraculousSurvival ? " used" : ""}${isDead && !$miraculousSurvival ? " active" : ""}`}
+               role="button"
+               tabindex={isDead && !$miraculousSurvival ? 0 : -1}
+               aria-label={localize(localization?.miraculousSurvival)}
+               aria-disabled={!isDead || $miraculousSurvival}
+               onclick={isDead && !$miraculousSurvival ? () => void revive() : undefined}
+               onkeydown={isDead && !$miraculousSurvival ? (e) => handleButtonKeypress(e, () => void revive()) : undefined}
+            ></i>
          </div>
       </div>
 <div class="stat-card-grid health-stat-cards">

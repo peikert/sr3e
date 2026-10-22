@@ -1,6 +1,6 @@
 <script lang="ts">
 import SkillCard from "./SkillCard.svelte";
-import PackeryGrid from "../../../common-components/PackeryGrid.svelte";
+import SkillCatalogPicker from "./SkillCatalogPicker.svelte";
 
 interface Props {
    actor: Actor;
@@ -11,16 +11,28 @@ interface Props {
 let { actor, skills, rowView = false }: Props = $props();
 </script>
 
-{#if rowView}
-   <div class="skills-row-list">
-      {#each skills as item (item.id)}
-         <SkillCard {actor} {item} category="active" />
-      {/each}
-   </div>
-{:else}
-   <PackeryGrid gridPrefix="skills" itemSelector="skill-card-container">
-      {#each skills as item (item.id)}
-         <SkillCard {actor} {item} category="active" />
-      {/each}
-   </PackeryGrid>
-{/if}
+<div class="skill-table-toolbar">
+   <SkillCatalogPicker {actor} category="active" />
+</div>
+
+<div class="skill-table-scroll">
+   <table class="skill-list-table">
+      <thead>
+         <tr>
+            <th scope="col">Skill</th>
+            <th scope="col">Attribute</th>
+            <th scope="col">Description</th>
+            <th scope="col">Rating</th>
+            <th scope="col">Specializations</th>
+            <th scope="col">Actions</th>
+         </tr>
+      </thead>
+      <tbody>
+         {#each skills as item (item.id)}
+            <SkillCard {actor} {item} category="active" tableView />
+         {:else}
+         <tr><td colspan="6" class="skill-table-empty">No active skills yet.</td></tr>
+         {/each}
+      </tbody>
+   </table>
+</div>

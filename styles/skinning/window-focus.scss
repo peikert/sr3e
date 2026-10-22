@@ -11,7 +11,7 @@
     transition: filter 0.5s ease-out, opacity 0.5s ease-out, transform 0.5s ease-out;
 
     &.sr3e-window-unfocused {
-        filter: saturate(0.2) blur(var(--sr3e-window-focus-blur, 2px));
+        filter: saturate(var(--sr3e-window-focus-saturation, 0.2)) blur(var(--sr3e-window-focus-blur, 2px));
         opacity: var(--sr3e-window-focus-opacity, 0.7);
         transform: scale(var(--sr3e-window-focus-scale, 0.95));
     }

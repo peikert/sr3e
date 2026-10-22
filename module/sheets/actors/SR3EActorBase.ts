@@ -4,6 +4,14 @@ export class SR3EActorBase extends foundry.applications.sheets.ActorSheetV2 {
 
     protected apps: Record<string, any>[] = [];
 
+    protected get actorDocument(): Actor {
+        const actor = this.document as Actor & {
+            isToken?: boolean;
+            token?: { baseActor?: Actor | null };
+        };
+        return actor.isToken ? actor.token?.baseActor ?? actor : actor;
+    }
+
     get title() {
         return this.actor.name;
     }

@@ -1,3 +1,5 @@
+import { DEFAULT_KARMA_FACTOR, earnedKarmaPool, karmaPoolCeiling, resolveBurnedKarma } from "./karmaPoolMath";
+
 export class KarmaDistributionService {
     private static _instance: KarmaDistributionService;
 
@@ -25,6 +27,7 @@ export class KarmaDistributionService {
                 pendingKarmaReward: number;
                 spentKarma: number;
                 karmaPoolCeiling: number;
+                burnedKarma?: number | null;
             };
         };
 
@@ -34,18 +37,17 @@ export class KarmaDistributionService {
         const metatypeSystem = metatypeItem?.system as { karma?: { factor?: number } } | undefined;
         // 0.05 = standard metahuman rate (1 pool point per 20 karma)
         // Human metatypes should have factor 0.1 (1 pool point per 10 karma)
-        const factor: number = metatypeSystem?.karma?.factor ?? 0.05;
+        const factor: number = metatypeSystem?.karma?.factor ?? DEFAULT_KARMA_FACTOR;
 
         const currentLifetime: number = system.karma.lifetimeKarma;
         const pending: number = system.karma.pendingKarmaReward;
         const spent: number = system.karma.spentKarma;
 
         const newLifetime = currentLifetime + pending;
-        const derivedCeiling = Math.floor(newLifetime * factor);
-        const ceilingGain = derivedCeiling - Math.floor(currentLifetime * factor);
-        // Preserve burns: stored ceiling may be lower than derived due to permanent burns
-        const newStoredCeiling = system.karma.karmaPoolCeiling + ceilingGain;
-        // goodKarma uses derived (burn-unaware) ceiling so burns don't inflate goodKarma
+        const derivedCeiling = earnedKarmaPool(newLifetime, factor);
+        const burned = resolveBurnedKarma(system.karma, factor);
+        const newStoredCeiling = karmaPoolCeiling(newLifetime, factor, burned);
+        // goodKarma uses the burn-unaware pool so burns don't inflate goodKarma
         const newGoodKarma = newLifetime - spent - derivedCeiling;
         // Pool refreshes to stored (burn-aware) ceiling + 1 free starting point
         const newPoolValue = 1 + newStoredCeiling;
@@ -53,6 +55,7 @@ export class KarmaDistributionService {
         await actor.update({
             "system.karma.lifetimeKarma": newLifetime,
             "system.karma.karmaPoolCeiling": newStoredCeiling,
+            "system.karma.burnedKarma": burned,
             "system.karma.goodKarma": newGoodKarma,
             "system.karma.karmaPool.value": newPoolValue,
             "system.karma.pendingKarmaReward": 0,

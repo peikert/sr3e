@@ -16,6 +16,7 @@ export default class AttributesModel extends foundry.abstract.DataModel<
       magic: new EmbeddedDataField(SimpleStat),
       essence: new EmbeddedDataField(EssenceStat),
       initiative: new EmbeddedDataField(SimpleStat),
+      initiationGrade: new EmbeddedDataField(SimpleStat),
       isBurnedOut: new BooleanField({ initial: false }),
     };
   }
@@ -32,5 +33,6 @@ type AttributesSchema = {
   magic: EmbeddedDataField<typeof SimpleStat>;
   essence: EmbeddedDataField<typeof EssenceStat>;
   initiative: EmbeddedDataField<typeof SimpleStat>;
+  initiationGrade: EmbeddedDataField<typeof SimpleStat>;
   isBurnedOut: BooleanField;
 };

@@ -19,7 +19,7 @@
    let name = $state(item.name as string);
 
    const attributeKeys = ["body", "quickness", "strength", "charisma", "intelligence", "willpower", "reaction"];
-   const dicePoolKeys = ["astral", "combat", "hacking", "control", "spell"];
+   const dicePoolKeys = ["astral", "astralCombat", "combat", "hacking", "control", "spell", "task"];
    const iconRoot = "systems/sr3e/textures/svgrepo";
    const defaultSkillIcons = new Set([
       "icons/svg/item-bag.svg",

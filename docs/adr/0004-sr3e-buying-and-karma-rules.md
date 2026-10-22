@@ -19,7 +19,7 @@ Keep these SR3e rule decisions explicit:
 - Delete skill items when their rating reaches 0.
 - Knowledge and language skills use Intelligence as their relevant threshold in buying flows.
 - Karma pool starts with a free point.
-- Earned karma pool ceiling is `floor(lifetimeKarma * factor)`.
+- Earned karma pool ceiling is `floor(lifetimeKarma * factor)`; the actual ceiling is `max(0, floor(lifetimeKarma * factor) - burnedKarma)`, and a refresh sets the pool to `1 + ceiling`.
 - Total karma pool value is `1 + earned ceiling`.
 - Standard metatype karma factor fallback is `0.05`; humans use `0.1`.
 

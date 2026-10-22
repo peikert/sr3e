@@ -1,10 +1,9 @@
 import { mount, unmount } from "svelte";
 import CharacterSheetApp from "../../ui/actors/CharacterSheetApp.svelte";
-import NeonName from "../../ui/injections/NeonName.svelte";
-import NewsFeed from "../../ui/injections/NewsFeed.svelte";
-import ShoppingCart from "../../ui/actors/injections/ShoppingCart.svelte";
-import CharacterCreationManager from "../../ui/actors/injections/CharacterCreationManager.svelte";
 import RollComposerComponent from "../../ui/combat/RollComposerComponent.svelte";
+import EditModeButton from "../../ui/actors/injections/EditModeButton.svelte";
+import FinishCharacterCreationButton from "../../ui/actors/injections/FinishCharacterCreationButton.svelte";
+import CharacterCreationManager from "../../ui/actors/injections/CharacterCreationManager.svelte";
 import { SR3EActorBase } from "./SR3EActorBase";
 import { KarmaSpendingService } from "../../services/karma/KarmaSpendingService";
 import { persistDossierTab, dossierTabForItem } from "../../ui/actors/actor-components/dossierTabs";
@@ -21,14 +20,12 @@ const ESSENCE_COST_TYPES = new Set<string>([typekeys.cyberdeck, typekeys.vehicle
 
 export default class CharacterActorSheet extends SR3EActorBase {
     #app?: SvelteApp;
-    #neon?: SvelteApp;
-    #newsFeed?: SvelteApp;
-    #shoppingCart?: SvelteApp;
+    #editModeButton?: SvelteApp;
+    #finishCharacterCreationButton?: SvelteApp;
     #creationManager?: SvelteApp;
-    #composer?: SvelteApp;
 
     get title() {
-        return "";
+        return this.document.name ?? "";
     }
 
     static get DEFAULT_OPTIONS() {
@@ -37,7 +34,7 @@ export default class CharacterActorSheet extends SR3EActorBase {
             id: `sr3e-character-sheet-${foundry.utils.randomID()}`,
             classes: ["sr3e", "sheet", "actor", "character", "ActorSheetV2"],
             template: null,
-            position: { width: 820, height: 820 },
+            position: { width: 1050, height: 1000 },
             window: {
                 resizable: true,
             },
@@ -55,90 +52,23 @@ export default class CharacterActorSheet extends SR3EActorBase {
         this.#app = mount(CharacterSheetApp, {
             target: windowContent,
             props: {
-                actor: this.document as Actor,
+                actor: this.actorDocument,
                 form,
             },
         });
         this.apps.push(this.#app);
 
         const header = form.querySelector("header.window-header");
-        this._injectNeonName(header);
-        this._injectNewsFeed(header);
-        this._injectShoppingCart(header);
         this._injectRollComposer(form, header);
+        this._injectEditModeButton(header);
+        this._injectFinishCharacterCreationButton(header);
         this._injectCreationManager(windowContent);
-    }
-
-    _injectNeonName(header: Element | null) {
-        if (!header?.parentElement) return;
-
-        let neonSlot = header.parentElement.querySelector(".neon-name-position");
-
-        if (!neonSlot) {
-            neonSlot = document.createElement("div");
-            neonSlot.classList.add("neon-name-position");
-            header.parentElement.insertBefore(neonSlot, header);
-        }
-
-        if (neonSlot.childNodes.length === 0) {
-            this.#neon = mount(NeonName, {
-                target: neonSlot,
-                props: { actor: this.document },
-            });
-        }
-    }
-
-    _injectNewsFeed(header: Element | null) {
-        if (!header) return;
-
-        // Find existing news feed slot inside header
-        let newsFeedSlot = header.querySelector(".news-feed-position");
-
-        if (!newsFeedSlot) {
-            // Create new slot and insert before the first header-control button
-            newsFeedSlot = document.createElement("div");
-            newsFeedSlot.classList.add("news-feed-position");
-
-            const firstControl = header.querySelector(".header-control");
-            if (firstControl) {
-                header.insertBefore(newsFeedSlot, firstControl);
-            } else {
-                header.appendChild(newsFeedSlot);
-            }
-        }
-
-        if (newsFeedSlot.childNodes.length === 0) {
-            this.#newsFeed = mount(NewsFeed, {
-                target: newsFeedSlot,
-            });
-        }
-    }
-
-    _injectShoppingCart(header: Element | null) {
-        if (!header) return;
-
-        // Shopping cart appears after all other header controls
-        let shoppingCartSlot = header.querySelector(".shopping-cart-position");
-
-        if (!shoppingCartSlot) {
-            shoppingCartSlot = document.createElement("div");
-            shoppingCartSlot.classList.add("shopping-cart-position");
-            header.appendChild(shoppingCartSlot);
-        }
-
-        if (shoppingCartSlot.childNodes.length === 0) {
-            this.#shoppingCart = mount(ShoppingCart, {
-                target: shoppingCartSlot,
-                props: { actor: this.document as Actor },
-            });
-        }
     }
 
     _injectRollComposer(form: HTMLFormElement, header: Element | null): void {
         if (!header?.parentElement) return;
 
         let slot = form.querySelector(".roll-composer-position") as HTMLElement | null;
-
         if (!slot) {
             slot = document.createElement("div");
             slot.classList.add("roll-composer-position");
@@ -146,12 +76,42 @@ export default class CharacterActorSheet extends SR3EActorBase {
         }
 
         if (slot.childNodes.length === 0) {
-            const actor = this.document as Actor;
-            this.#composer = mount(RollComposerComponent, {
+            this.apps.push(mount(RollComposerComponent, {
                 target: slot,
-                props: { actor, actorId: actor.id! },
+                props: { actor: this.actorDocument, actorId: this.actorDocument.id },
+            }));
+        }
+    }
+
+    _injectEditModeButton(header: Element | null) {
+        if (!header) return;
+
+        let editModeSlot = header.querySelector(".edit-mode-position");
+
+        if (!editModeSlot) {
+            editModeSlot = document.createElement("div");
+            editModeSlot.classList.add("edit-mode-position");
+            header.appendChild(editModeSlot);
+        }
+
+        if (editModeSlot.childNodes.length === 0) {
+            this.#editModeButton = mount(EditModeButton, {
+                target: editModeSlot,
+                props: { actor: this.actorDocument },
             });
         }
+    }
+
+    _injectFinishCharacterCreationButton(header: Element | null) {
+        if (!header) return;
+
+        const slot = document.createElement("div");
+        slot.classList.add("creation-finish-position");
+        header.appendChild(slot);
+        this.#finishCharacterCreationButton = mount(FinishCharacterCreationButton, {
+            target: slot,
+            props: { actor: this.actorDocument },
+        });
     }
 
     _injectCreationManager(_content: Element | null) {
@@ -169,14 +129,14 @@ export default class CharacterActorSheet extends SR3EActorBase {
         if (creationManagerSlot.childNodes.length === 0) {
             this.#creationManager = mount(CharacterCreationManager, {
                 target: creationManagerSlot,
-                props: { actor: this.document as Actor },
+                props: { actor: this.actorDocument },
             });
         }
     }
 
     protected async _onDropItem(event: DragEvent, data: Record<string, unknown>): Promise<unknown> {
         const item = await (Item as any).fromDropData(data) as Item | null;
-        const actor = this.document as Actor;
+        const actor = this.actorDocument;
         if (item?.type === "metatype") {
             return mutateMetatype(actor, item);
         }
@@ -219,6 +179,9 @@ export default class CharacterActorSheet extends SR3EActorBase {
                 return;
             }
             await persistDossierTab(actor, "grimoire");
+            if (actor !== this.document) {
+                return actor.createEmbeddedDocuments("Item", [item.toObject()]);
+            }
             // @ts-expect-error — Foundry v13 _onDropItem signature not fully typed
             return super._onDropItem(event, data);
         }
@@ -243,18 +206,22 @@ export default class CharacterActorSheet extends SR3EActorBase {
             const tab = dossierTabForItem(item);
             if (tab) await persistDossierTab(actor, tab);
         }
+        if (actor !== this.document && item) {
+            return actor.createEmbeddedDocuments("Item", [item.toObject()]);
+        }
         // @ts-expect-error — Foundry v13 _onDropItem signature not fully typed
         return super._onDropItem(event, data);
     }
 
     protected _tearDown(options: DeepPartial<RenderOptions>): void {
-        KarmaSpendingService.Instance().cancelAttrSession(this.document as Actor);
+        KarmaSpendingService.Instance().cancelAttrSession(this.actorDocument);
         this._unmountAllApps();
         this.#app = undefined;
-        if (this.#neon) { unmount(this.#neon); this.#neon = undefined; }
-        if (this.#newsFeed) { unmount(this.#newsFeed); this.#newsFeed = undefined; }
-        if (this.#shoppingCart) { unmount(this.#shoppingCart); this.#shoppingCart = undefined; }
-        if (this.#composer) { unmount(this.#composer); this.#composer = undefined; }
+        if (this.#editModeButton) { unmount(this.#editModeButton); this.#editModeButton = undefined; }
+        if (this.#finishCharacterCreationButton) {
+            unmount(this.#finishCharacterCreationButton);
+            this.#finishCharacterCreationButton = undefined;
+        }
         if (this.#creationManager) { unmount(this.#creationManager); this.#creationManager = undefined; }
         super._tearDown(options);
     }

@@ -1,4 +1,4 @@
-export type DerivedPoolKey = "combat" | "control" | "astral" | "spell" | "athletics" | "social";
+export type DerivedPoolKey = "combat" | "control" | "astral" | "astralCombat" | "spell" | "athletics" | "social";
 
 export type DerivedPoolAttributes = {
     intelligence: number;
@@ -7,6 +7,7 @@ export type DerivedPoolAttributes = {
     willpower: number;
     charisma: number;
     magic: number;
+    initiationGrade?: number;
 };
 
 export function computeDerivedDicePoolValue(key: DerivedPoolKey, attrs: DerivedPoolAttributes): number {
@@ -16,7 +17,9 @@ export function computeDerivedDicePoolValue(key: DerivedPoolKey, attrs: DerivedP
         case "control":
             return Math.floor((attrs.intelligence + attrs.quickness) * 0.5);
         case "astral":
-            return Math.floor((attrs.intelligence + attrs.charisma + attrs.willpower) * 0.5);
+            return Math.max(0, Math.floor(attrs.initiationGrade ?? 0));
+        case "astralCombat":
+            return Math.floor((attrs.intelligence + attrs.willpower + attrs.charisma) * 0.5);
         case "spell":
             return Math.floor((attrs.intelligence + attrs.magic + attrs.willpower) / 3);
         case "athletics":

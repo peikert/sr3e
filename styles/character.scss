@@ -16,7 +16,29 @@
 @use "./injections/neonname.scss";
 @use "./injections/newsfeed.scss";
 
-form.application.sheet.sr3e.character,
+form.application.sheet.sr3e.character {
+   background: transparent !important;
+   overflow: hidden;
+   height: 100%;
+   min-height: 0;
+
+   section.window-content {
+      display: flex;
+      flex-direction: column;
+      box-sizing: border-box;
+      height: 100%;
+      min-height: 0;
+      overflow: auto;
+      padding: 0.55rem;
+      margin-inline: 0.55rem;
+      border-radius: 0.5rem;
+      background:
+         url("/systems/sr3e/textures/Metal056B_1K-JPG_Color.jpg") center / 1000px 1000px,
+         repeating-linear-gradient(45deg, #312c3f 1px, #27242c 1px, #2c2c2e 2px, #1e1a25 3px) !important;
+      background-blend-mode: multiply, normal;
+   }
+}
+
 form.application.sheet.sr3e.mechanical {
    background: none;
    overflow: visible;
@@ -31,6 +53,331 @@ form.application.sheet.sr3e.mechanical {
    }
 }
 
-header.window-header {
-    backdrop-filter: blur(8px);
+form.application.sheet.sr3e.character > header.window-header {
+   display: flex;
+   align-items: center;
+   gap: 0.35rem;
+   width: auto;
+   margin-inline: 0.55rem;
+   box-sizing: border-box;
+   backdrop-filter: blur(8px);
+
+   .window-title {
+      flex: 1 1 auto;
+      min-width: 0;
+      margin-right: auto;
+      text-align: left;
+   }
+
+   .header-control {
+      flex: 0 0 auto;
+      margin-left: 0;
+   }
+}
+
+.character-sheet-layout {
+   --character-sheet-gap: 0.5rem;
+   display: grid;
+   grid-template-columns: minmax(14rem, 1.2fr) repeat(7, minmax(0, 1fr));
+   grid-template-areas:
+      "profile general general general general general general general"
+      "profile attributes attributes attributes attributes dice-pools dice-pools dice-pools"
+      "profile health health health health health health health"
+      "dossier dossier dossier dossier dossier dossier dossier dossier";
+   align-items: start;
+   gap: var(--character-sheet-gap);
+   width: 100%;
+   max-width: 100%;
+   min-width: 0;
+   box-sizing: border-box;
+}
+
+.character-sheet-layout > .character-sheet-profile {
+   grid-area: profile;
+   align-self: stretch;
+   position: relative;
+   min-height: 0;
+
+   > .sheet-card-component {
+      display: flex;
+      flex-direction: column;
+
+      > .sheet-card-outline {
+         flex: 1 1 auto;
+      }
+   }
+
+   // Profile never stretches the row; it scrolls instead
+   .profile {
+      position: absolute;
+      inset: 0.5rem;
+      overflow-y: auto;
+      overflow-x: hidden;
+
+      .profile-img-btn {
+         width: min(100%, 12rem);
+         margin-inline: auto;
+      }
+   }
+}
+.character-sheet-layout > .character-sheet-general { grid-area: general; }
+.character-sheet-layout > .character-sheet-attributes { grid-area: attributes; }
+.character-sheet-layout > .character-sheet-dice-pools { grid-area: dice-pools; }
+.character-sheet-layout > .character-sheet-health { grid-area: health; }
+.character-sheet-layout > .character-sheet-dossier { grid-area: dossier; }
+
+.character-sheet-layout > * {
+   width: 100%;
+   min-width: 0;
+   box-sizing: border-box;
+}
+
+.character-sheet-layout .sheet-card-component,
+.character-sheet-layout .sheet-card-outline {
+   width: 100%;
+   min-width: 0;
+   box-sizing: border-box;
+}
+
+.character-sheet-layout .sheet-card-component {
+   padding: 0.3rem;
+}
+
+.character-sheet-layout > .character-sheet-attributes,
+.character-sheet-layout > .character-sheet-dice-pools {
+   align-self: stretch;
+
+   > .sheet-card-component {
+      display: flex;
+      flex-direction: column;
+
+      > .sheet-card-outline {
+         flex: 1 1 auto;
+      }
+   }
+}
+
+// Attributes and dice pools: 3 per row
+.character-sheet-layout .attribute-grid {
+   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.character-sheet-layout .character-sheet-dice-pools .stat-card-grid {
+   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.runner-sheet {
+   display: flex;
+   flex-direction: column;
+   gap: 0.5rem;
+   flex: 1 1 auto;
+   height: 100%;
+   min-height: 0;
+   min-width: 0;
+   background: transparent;
+}
+
+.runner-sheet-content {
+   flex: 1 1 auto;
+   min-height: 0;
+   overflow: auto;
+   background: transparent;
+}
+
+.runner-sheet-content > .character-sheet-layout {
+   min-height: 100%;
+}
+
+.runner-sheet-tabs {
+   display: flex;
+   flex-wrap: wrap;
+   gap: 0.3rem;
+   border-bottom: 1px solid var(--color-border-light-primary, #555);
+
+   button {
+      padding: 0.35rem 0.75rem;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+
+      &.active {
+         border-bottom-color: var(--color-border-highlight, #c34d91);
+         font-weight: 700;
+      }
+   }
+}
+
+.runner-identity {
+   display: grid;
+   grid-template-columns: repeat(2, minmax(0, 1fr));
+   gap: 0.35rem;
+   margin-block: 0.45rem;
+}
+
+.runner-identity > .runner-field:first-child {
+   grid-column: 1 / -1;
+}
+
+.runner-field,
+.runner-metatype {
+   display: flex;
+   flex-direction: column;
+   gap: 0.15rem;
+   min-width: 0;
+   font-size: 0.8rem;
+
+   > span {
+      opacity: 0.75;
+   }
+
+   input,
+   strong {
+      box-sizing: border-box;
+      width: 100%;
+      min-width: 0;
+      padding: 0.2rem 0.3rem;
+      border: 1px solid var(--color-border-light-primary, #555);
+      border-radius: 3px;
+      background: rgb(0 0 0 / 18%);
+      color: inherit;
+   }
+}
+
+.runner-field input[type="number"] {
+   text-align: right;
+}
+
+.runner-details {
+   margin-top: 0.5rem;
+   padding: 0.45rem;
+   border-radius: 4px;
+   background: rgb(0 0 0 / 14%);
+
+   > summary {
+      cursor: pointer;
+      font-weight: 700;
+   }
+
+   &[open] > summary {
+      margin-bottom: 0.35rem;
+   }
+
+   .runner-real-name {
+      margin-bottom: 0.35rem;
+   }
+}
+
+.runner-connections {
+   min-width: 0;
+   padding: 0.5rem;
+   border-radius: 4px;
+   background: rgb(0 0 0 / 18%);
+}
+
+.runner-notes {
+   min-width: 0;
+}
+
+.runner-section-heading {
+   display: flex;
+   align-items: center;
+   justify-content: space-between;
+   gap: 0.5rem;
+   margin-bottom: 0.5rem;
+
+   h2 {
+      margin: 0;
+   }
+}
+
+.connections-list {
+   display: grid;
+   gap: 0.5rem;
+}
+
+.connection-card {
+   display: grid;
+   grid-template-columns: minmax(10rem, 2fr) repeat(2, minmax(5rem, 0.7fr)) auto;
+   gap: 0.4rem;
+   align-items: end;
+   padding: 0.5rem;
+   border: 1px solid var(--color-border-light-primary, #555);
+   border-radius: 4px;
+   background: rgb(0 0 0 / 16%);
+
+   label {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+      min-width: 0;
+      font-size: 0.8rem;
+   }
+
+   .connection-notes {
+      grid-column: 1 / -2;
+   }
+
+   .connection-remove {
+      grid-column: -2 / -1;
+      grid-row: 2;
+   }
+}
+
+.runner-notes textarea,
+.connection-card textarea {
+   box-sizing: border-box;
+   width: 100%;
+   resize: vertical;
+}
+
+.runner-empty-state {
+   opacity: 0.75;
+}
+
+.strengths-weaknesses-input {
+   min-height: 5rem;
+   resize: vertical;
+}
+
+@media (max-width: 860px) {
+   .character-sheet-layout {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-areas:
+         "profile general"
+         "attributes dice-pools"
+         "health health"
+         "dossier dossier";
+   }
+}
+
+@media (max-width: 560px) {
+   .connection-card {
+         grid-template-columns: repeat(2, minmax(0, 1fr));
+
+         .connection-notes {
+            grid-column: 1 / -1;
+         }
+
+         .connection-remove {
+            grid-column: 2;
+            grid-row: auto;
+            justify-self: end;
+         }
+   }
+}
+
+@media (max-width: 560px) {
+   .character-sheet-layout {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+         "profile"
+         "general"
+         "attributes"
+         "dice-pools"
+         "health"
+         "dossier";
+      gap: 0.35rem;
+   }
 }

@@ -6,13 +6,32 @@ import { StoreManager } from "../../../utilities/StoreManager.svelte";
 import type SR3EActor from "../../../documents/SR3EActor";
 import AttributeCard from "./AttributeCard.svelte";
 import Foldout from "./Foldout.svelte";
+import SectionSelectionMenu from "./SectionSelectionMenu.svelte";
+import { FLAGS } from "../../../constants/flags";
 
 let { actor: _actor }: { actor: SR3EActor } = $props();
-   const actor = untrack(() => _actor);
+const actor = untrack(() => _actor);
 const storeManager: IStoreManager = StoreManager.Instance as IStoreManager;
 
 let attributes = $derived(actor?.system?.attributes || {});
-let attributeKeys = $derived(Object.keys(attributes).slice(0, 7));
+const allAttributeKeys = [
+   "body",
+   "quickness",
+   "strength",
+   "charisma",
+   "intelligence",
+   "willpower",
+   "reaction",
+   "magic",
+] as const;
+const hiddenAttributesStore = storeManager.GetFlagStore<unknown>(actor, FLAGS.ACTOR.HIDDEN_ATTRIBUTES, undefined);
+const isEditMode = storeManager.GetFlagStore<boolean>(actor, FLAGS.ACTOR.IS_EDIT_MODE, false);
+const hiddenAttributeKeys = $derived(
+   Array.isArray($hiddenAttributesStore)
+      ? allAttributeKeys.filter((key) => $hiddenAttributesStore.includes(key))
+      : [],
+);
+const attributeKeys = $derived(Object.keys(attributes).slice(0, 7).filter((key) => !hiddenAttributeKeys.includes(key as typeof allAttributeKeys[number])));
 
 const localization = $derived(CONFIG.SR3E.ATTRIBUTES);
 
@@ -44,6 +63,26 @@ function rebuildMagicItem(): void {
 
 const hasMagicItem = $derived(magicItem !== null || getActorItems().some((item: Item) => item.type === "magic"));
 const isAwakened = $derived(($magic > 0 || hasMagicItem) && !$isBurnedOut);
+const attributeMenuOptions = $derived(allAttributeKeys.map((key) => ({
+   key,
+   label: localize(localization[key === "essence.bioIndex" ? "bioIndex" : key as keyof typeof localization]),
+   checked: !hiddenAttributeKeys.includes(key),
+})));
+
+async function toggleAttributeVisibility(key: string): Promise<void> {
+   if (!allAttributeKeys.some((attributeKey) => attributeKey === key)) return;
+   const hiddenAttributes = [...hiddenAttributeKeys];
+   const nextHiddenAttributes = hiddenAttributes.includes(key as typeof allAttributeKeys[number])
+      ? hiddenAttributes.filter((attributeKey) => attributeKey !== key)
+      : [...hiddenAttributes, key as typeof allAttributeKeys[number]];
+   try {
+      await actor.update({ [`flags.sr3e.${FLAGS.ACTOR.HIDDEN_ATTRIBUTES}`]: nextHiddenAttributes });
+      hiddenAttributesStore.set(nextHiddenAttributes);
+   } catch (error) {
+      console.error(`SR3E | Could not change attribute visibility for "${actor.name}"`, error);
+      ui.notifications.error(`Could not change attribute visibility for "${actor.name}". See the console for details.`);
+   }
+}
 
 onDestroy(() => {
    Hooks.off("createItem", createHookId);
@@ -78,7 +117,17 @@ $effect(() => {
 
 </script>
 
-<Foldout label={localize(localization?.attributes)}>
+<Foldout label={localize(localization?.attributes)} collapsible={false}>
+   {#snippet headerActions()}
+      {#if $isEditMode}
+         <SectionSelectionMenu
+            label={localize(localization.customizeDisplay)}
+            hint={localize(localization.attributeVisibilityHint)}
+            options={attributeMenuOptions}
+            onToggle={(key) => void toggleAttributeVisibility(key)}
+         />
+      {/if}
+   {/snippet}
    <div class="attribute-grid">
       {#each attributeKeys as key}
          <AttributeCard
@@ -88,7 +137,13 @@ $effect(() => {
          />
       {/each}
 
-      {#if isAwakened}
+      <AttributeCard
+         {actor}
+         attributeKey="initiative"
+         label={localize(localization?.initiative)}
+      />
+
+      {#if isAwakened && !hiddenAttributeKeys.includes("magic")}
          <AttributeCard
             {actor}
             attributeKey="magic"
@@ -96,10 +151,5 @@ $effect(() => {
          />
       {/if}
 
-      <AttributeCard
-         {actor}
-         attributeKey="essence"
-         label={localize(localization?.essence)}
-      />
    </div>
 </Foldout>

@@ -16,6 +16,10 @@ https://github.com/devdrawdiy/sr3e/releases/latest/download/system.json
 
 The system follows a four-layer model: **Svelte UI → Service Layer → IStoreManager → Foundry VTT**. Actor and item sheets are built with Svelte 5 components that never touch Foundry documents directly — they read and write through a game-wide `IStoreManager` singleton, which is the only layer that talks to Foundry's actor/item/effect APIs. Rules and business logic live in a service layer beneath the UI, keeping components focused on presentation and services free of framework concerns. DataModels (rather than a legacy `template.json`) define the actor and item schemas.
 
+## Skill catalog
+
+GMs can open **Skill Catalog** from the Items directory to manage shared active, knowledge, and language skill definitions in a table. Definitions include the linked attribute, description, associated dice pool (for active skills), and suggested specializations. Character sheets can add skills from this catalog; ratings and learned specializations remain specific to each character. Existing character skills are linked to matching definitions automatically when a GM loads the world. Definitions with conflicting data are kept separate, and catalog entries already used by characters cannot be deleted.
+
 ## Localization
 
 Translation strings are not hand-maintained in `lang/*.json`. Each config module under `lang/config/` declares the set of keys a category needs in TypeScript; a Vite plugin (`vite-plugins/i18n-scaffold.ts`) scans those declarations on every build and scaffolds the locale JSON files automatically — adding new keys with a placeholder value, pruning keys that no longer exist, and leaving existing translations untouched. This keeps every locale file in sync with the code without anyone having to remember to update them by hand. Translating the system is just a matter of editing the values in the relevant `lang/<locale>.json` file.

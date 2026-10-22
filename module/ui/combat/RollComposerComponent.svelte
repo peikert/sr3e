@@ -13,6 +13,9 @@ import {
 } from "../../services/combat/procedures/composerService.svelte";
 import { executeProcedure } from "../../services/combat/orchestration/executeProcedure";
 import { spendProcedureFocus, spendProcedurePool } from "../../services/combat/procedures/poolSpend";
+import { isDicePoolAllowed, isDicePoolKey } from "../../services/combat/dicePoolPermissions";
+import { FLAGS } from "../../constants/flags";
+import { localize } from "../../services/utilities";
 import type { IStoreManager } from "../../utilities/IStoreManager";
 import { StoreManager } from "../../utilities/StoreManager.svelte";
 import type { ProcedureSetup } from "../../services/combat/procedures/simpleSetups";
@@ -29,6 +32,9 @@ if (hasActorProp) storeManager.Subscribe(actor);
 const karmaPoolStore = hasActorProp
     ? storeManager.GetRWStore<number>(actor, "karma.karmaPool.value")
     : writable(0);
+const disabledDicePoolsStore = hasActorProp
+    ? storeManager.GetFlagStore<unknown>(actor, FLAGS.ACTOR.DISABLED_DICE_POOLS, undefined)
+    : writable(undefined);
 
 const composerState = getComposerState(actorId);
 
@@ -159,7 +165,7 @@ export function open(newSetup: ProcedureSetup): void {
     }));
     composerState.poolAvailableOverrides = newSetup.poolAvailableOverrides ?? null;
 
-    if (newSetup.initialPoolKey) {
+    if (newSetup.initialPoolKey && isDicePoolKey(newSetup.initialPoolKey) && isDicePoolAllowed($disabledDicePoolsStore, newSetup.initialPoolKey)) {
         const pool = (actor.system as any)?.dicePools?.[newSetup.initialPoolKey];
         const rawAvailable = Math.max(0, (pool?.value ?? 0) - (pool?.spent ?? 0));
         const cap = composerState.poolAvailableOverrides?.[newSetup.initialPoolKey];
@@ -199,6 +205,11 @@ function onClose(): void {
 
 async function onConfirm(): Promise<void> {
     if (!setup || !canSubmit) return;
+    const poolKey = composerState.selectedPoolKey;
+    if (poolKey && (!isDicePoolKey(poolKey) || !isDicePoolAllowed($disabledDicePoolsStore, poolKey))) {
+        ui.notifications.warn(localize(CONFIG.SR3E.DICE_POOLS.poolNotAllowedWarning));
+        return;
+    }
 
     const currentSetup = withSelectedSpellOptions(setup, selectedForce, selectedDamageLevel);
     const finalState: RollState = {
@@ -212,7 +223,6 @@ async function onConfirm(): Promise<void> {
         modifiers,
     };
 
-    const poolKey = composerState.selectedPoolKey;
     const focusKey = composerState.selectedFocusKey;
     const usedPool = poolDice;
     const usedFocus = focusDice;

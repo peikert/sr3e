@@ -3,10 +3,12 @@
 import { describe, expect, it } from "vitest";
 import {
     DEFAULT_WINDOW_FOCUS_BLUR_PX,
+    DEFAULT_WINDOW_FOCUS_DESATURATION,
     DEFAULT_WINDOW_FOCUS_OPACITY_PERCENT,
     DEFAULT_WINDOW_FOCUS_SHRINK_PERCENT,
     FULL_WINDOW_FOCUS_OPACITY,
     FULL_WINDOW_FOCUS_SCALE,
+    applyWindowFocusDesaturation,
     MAX_WINDOW_FOCUS_BLUR_PX,
     MAX_WINDOW_FOCUS_OPACITY_PERCENT,
     MAX_WINDOW_FOCUS_SHRINK_PERCENT,
@@ -60,6 +62,14 @@ describe("windowFocusBlurSettings", () => {
 
         applyWindowFocusShrink(false, 25);
         expect(document.documentElement.style.getPropertyValue("--sr3e-window-focus-scale")).toBe(String(FULL_WINDOW_FOCUS_SCALE));
+    });
+
+    it("applies desaturation through a css variable", () => {
+        applyWindowFocusDesaturation(DEFAULT_WINDOW_FOCUS_DESATURATION);
+        expect(document.documentElement.style.getPropertyValue("--sr3e-window-focus-saturation")).toBe("0.2");
+
+        applyWindowFocusDesaturation(false);
+        expect(document.documentElement.style.getPropertyValue("--sr3e-window-focus-saturation")).toBe("1");
     });
 
     it("applies opacity through a css variable", () => {

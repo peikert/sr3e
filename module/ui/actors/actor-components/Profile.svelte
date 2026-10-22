@@ -1,22 +1,21 @@
 <script lang="ts">
 import { onDestroy, untrack } from "svelte";
-import { slide } from "svelte/transition";
 import { localize, pickImagePath } from "../../../services/utilities";
 import type { IStoreManager } from "../../../utilities/IStoreManager";
 import { StoreManager } from "../../../utilities/StoreManager.svelte";
 import type SR3EActor from "../../../documents/SR3EActor";
+import { FLAGS } from "../../../constants/flags";
 
 let { actor: _actor, config = CONFIG.SR3E }: { actor: SR3EActor; config?: any } = $props();
 const actor = untrack(() => _actor);
 const storeManager: IStoreManager = StoreManager.Instance as IStoreManager;
 
 let metatype = $state<Item | null>(null);
+const isEditMode = storeManager.GetFlagStore<boolean>(actor, FLAGS.ACTOR.IS_EDIT_MODE, false);
 
 storeManager.Subscribe(actor);
 
 const actorNameStore = storeManager.GetShallowStore<string>(actor, "actorName", actor.name);
-const isDetailsOpenStore = storeManager.GetRWStore<boolean>(actor, "profile.isDetailsOpen");
-
 onDestroy(() => {
    Hooks.off("createItem", createHookId);
    Hooks.off("updateItem", updateHookId);
@@ -39,19 +38,20 @@ const createHookId = Hooks.on("createItem", onItemChange);
 const updateHookId = Hooks.on("updateItem", onItemChange);
 const deleteHookId = Hooks.on("deleteItem", onItemChange);
 
-function toggleDetails() {
-   isDetailsOpenStore.update((val) => !val);
-}
-
 function handleActorNameChange(event: Event) {
    const target = event.target as HTMLInputElement;
    actorNameStore.set(target.value);
 }
 
-function cubicInOut(t: number): number {
-   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) * 0.5;
+function saveActorName(event: Event) {
+   const target = event.target as HTMLInputElement;
+   void actor.update({ name: target.value.trim() }, { render: false });
 }
 
+function updateRealName(event: Event) {
+   const target = event.target as HTMLInputElement;
+   actor.update({ "system.profile.realName": target.value.trim() }, { render: false });
+}
 function updateAge(event: Event) {
    const target = event.target as HTMLElement;
    actor?.update({ "system.profile.age": Number(target.innerText.trim()) }, { render: false });
@@ -67,9 +67,29 @@ function updateWeight(event: Event) {
    actor?.update({ "system.profile.weight": Number(target.innerText.trim()) }, { render: false });
 }
 
-function updateQuote(event: Event) {
+function updateText(field: "eyeColor" | "hairColor", event: Event) {
    const target = event.target as HTMLElement;
-   actor?.update({ "system.profile.quote": target.innerText.trim() }, { render: false });
+   if (!$isEditMode) return;
+   const text = target.innerText.trim();
+   actor.update({ [`system.profile.${field}`]: text === "—" ? "" : text }, { render: false });
+}
+
+function updateMetaType(event: Event) {
+   const target = event.target as HTMLElement;
+   if (!$isEditMode || metatype) return;
+   const text = target.innerText.trim();
+   actor.update({ "system.profile.metaType": text === "—" ? "" : text }, { render: false });
+}
+
+function updateReputation(field: "streetReputation" | "publicReputation", event: Event) {
+   const target = event.target as HTMLInputElement;
+   const value = Number(target.value);
+   if (Number.isFinite(value)) actor.update({ [`system.profile.${field}`]: value }, { render: false });
+}
+
+function updateStrengthsWeaknesses(event: Event) {
+   const target = event.target as HTMLTextAreaElement;
+   actor?.update({ "system.profile.strengthsWeaknesses": target.value.trim() }, { render: false });
 }
 
 async function editImage(): Promise<void> {
@@ -91,6 +111,7 @@ async function editTokenImage(): Promise<void> {
 }
 
 const profile = $derived(config.PROFILE);
+const metatypeName = $derived(metatype?.name || actor.system?.profile?.metaType || "—");
 </script>
 
 <div class="profile">
@@ -105,32 +126,37 @@ const profile = $derived(config.PROFILE);
       />
    </div>
 
-   <div
-      class="details-foldout"
-      role="button"
-      tabindex="0"
-      onclick={toggleDetails}
-      onkeydown={(e) => ["Enter", " "].includes(e.key) && (e.preventDefault(), toggleDetails())}
-   >
-      <span><i class="fa-solid fa-magnifying-glass"></i></span>
-      {localize(profile.isDetailsOpen)}
+   <div class="runner-identity">
+      <label class="runner-field">
+         <span>{localize(profile.streetName)}</span>
+         <input
+            type="text"
+            id="actor-name"
+            name="name"
+            value={$actorNameStore}
+            oninput={handleActorNameChange}
+            onblur={saveActorName}
+            onkeypress={(e) => e.key === "Enter" && saveActorName(e)}
+         />
+      </label>
+      <label class="runner-field runner-reputation">
+         <span>{localize(profile.streetReputation)}</span>
+         <input type="number" step="1" value={actor.system?.profile?.streetReputation ?? 0}
+            onchange={(event) => updateReputation("streetReputation", event)} />
+      </label>
+      <label class="runner-field runner-reputation">
+         <span>{localize(profile.publicReputation)}</span>
+         <input type="number" step="1" value={actor.system?.profile?.publicReputation ?? 0}
+            onchange={(event) => updateReputation("publicReputation", event)} />
+      </label>
    </div>
 
-   {#if $isDetailsOpenStore}
-      <div in:slide={{ duration: 100, easing: cubicInOut }} out:slide={{ duration: 50, easing: cubicInOut }}>
-         <div class="input-frame">
-            <input
-               type="text"
-               id="actor-name"
-               name="name"
-               value={$actorNameStore}
-               oninput={handleActorNameChange}
-               onblur={handleActorNameChange}
-               onkeypress={(e) => e.key === "Enter" && handleActorNameChange(e)}
-            />
-         </div>
-      </div>
-
+   <details class="runner-details">
+      <summary>{localize(profile.details)}</summary>
+      <label class="runner-field runner-real-name">
+         <span>{localize(profile.realName)}</span>
+         <input type="text" readonly={!$isEditMode} value={actor.system?.profile?.realName ?? ""} onchange={updateRealName} />
+      </label>
       <div class="flavor-edit-block">
          <div class="editable-row">
             <div class="label-line-wrap">
@@ -138,7 +164,7 @@ const profile = $derived(config.PROFILE);
                <div class="dotted-line"></div>
             </div>
             <div class="value-unit">
-               <div class="editable-field" contenteditable="true" onblur={updateAge}>
+               <div class="editable-field" contenteditable={$isEditMode} onblur={updateAge}>
                   {actor.system?.profile?.age || 0}
                </div>
                <span class="unit">yrs</span>
@@ -151,7 +177,7 @@ const profile = $derived(config.PROFILE);
                <div class="dotted-line"></div>
             </div>
             <div class="value-unit">
-               <div class="editable-field" contenteditable="true" onblur={updateHeight}>
+               <div class="editable-field" contenteditable={$isEditMode} onblur={updateHeight}>
                   {actor.system?.profile?.height || 0}
                </div>
                <span class="unit">cm</span>
@@ -164,32 +190,54 @@ const profile = $derived(config.PROFILE);
                <div class="dotted-line"></div>
             </div>
             <div class="value-unit">
-               <div class="editable-field" contenteditable="true" onblur={updateWeight}>
+               <div class="editable-field" contenteditable={$isEditMode} onblur={updateWeight}>
                   {actor.system?.profile?.weight || 0}
                </div>
                <span class="unit">kg</span>
             </div>
          </div>
-      </div>
 
-      <div class="flavor-edit-block last-flavor-edit-block">
-         <h4>{localize(profile.quote)}</h4>
-         <div class="input-frame">
-            <div
-               class="editable-field quote"
-               role="presentation"
-               contenteditable="true"
-               onblur={updateQuote}
-               onkeypress={(e) => {
-                  if (e.key === "Enter") {
-                     e.preventDefault();
-                     e.currentTarget.blur();
-                  }
-               }}
-            >
-               {actor.system?.profile?.quote || ""}
+         <div class="editable-row">
+            <div class="label-line-wrap">
+               <div class="label">{localize(profile.eyeColor)}</div>
+               <div class="dotted-line"></div>
+            </div>
+            <div class="value-unit">
+               <div class="editable-field" contenteditable={$isEditMode} role="textbox" tabindex="0" onblur={(e) => updateText("eyeColor", e)}>{actor.system?.profile?.eyeColor || "—"}</div>
+            </div>
+         </div>
+
+         <div class="editable-row">
+            <div class="label-line-wrap">
+               <div class="label">{localize(profile.hairColor)}</div>
+               <div class="dotted-line"></div>
+            </div>
+            <div class="value-unit">
+               <div class="editable-field" contenteditable={$isEditMode} role="textbox" tabindex="0" onblur={(e) => updateText("hairColor", e)}>{actor.system?.profile?.hairColor || "—"}</div>
+            </div>
+         </div>
+
+         <div class="editable-row">
+            <div class="label-line-wrap">
+               <div class="label">{localize(profile.metaType)}</div>
+               <div class="dotted-line"></div>
+            </div>
+            <div class="value-unit">
+               <div class="editable-field" contenteditable={$isEditMode && !metatype} role="textbox" tabindex="0" onblur={updateMetaType}>{metatypeName}</div>
             </div>
          </div>
       </div>
-   {/if}
+   </details>
+
+   <div class="flavor-edit-block strengths-weaknesses-block">
+      <h4>{localize(profile.strengthsWeaknesses)}</h4>
+      <div class="input-frame">
+         <textarea
+            class="strengths-weaknesses-input"
+            rows="4"
+            value={actor.system?.profile?.strengthsWeaknesses || ""}
+            onblur={updateStrengthsWeaknesses}
+         ></textarea>
+      </div>
+   </div>
 </div>

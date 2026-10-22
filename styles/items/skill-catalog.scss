@@ -1,0 +1,191 @@
+.application.skill-catalog {
+   background: transparent !important;
+
+   section.window-content {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+      padding: 0;
+      color: var(--text-color);
+      background:
+         url("/systems/sr3e/textures/Metal056B_1K-JPG_Color.jpg") center / 1000px 1000px,
+         repeating-linear-gradient(45deg, #312c3f 1px, #27242c 1px, #2c2c2e 2px, #1e1a25 3px) !important;
+      background-blend-mode: multiply, normal;
+   }
+
+   .sr3e-skill-catalog {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      flex: 1 1 auto;
+      min-height: 0;
+      padding: 0.55rem;
+      overflow: hidden;
+      box-sizing: border-box;
+      background: transparent;
+      color: var(--text-color);
+   }
+
+   .skill-catalog-tabs {
+      display: flex;
+      gap: 0.3rem;
+      border-bottom: 1px solid color-mix(in srgb, var(--highlight-color-primary), transparent 60%);
+
+      button {
+         padding: 0.3rem 0.8rem;
+         border: 0;
+         border-bottom: 2px solid transparent;
+         border-radius: 0;
+         background: transparent;
+         color: inherit;
+         cursor: pointer;
+
+         &.active {
+            border-bottom-color: var(--highlight-color-primary);
+            color: var(--highlight-color-primary);
+         }
+      }
+   }
+
+   .skill-catalog-tab-count {
+      margin-left: 0.25rem;
+      font-size: 0.7rem;
+      opacity: 0.7;
+   }
+
+   .skill-catalog-toolbar {
+      display: flex;
+      gap: 0.3rem;
+   }
+
+   .skill-catalog-draft {
+      background: color-mix(in srgb, var(--highlight-color-primary), transparent 85%);
+   }
+
+   .skill-catalog-draft-actions {
+      white-space: nowrap;
+
+      button {
+         min-width: 1.6rem;
+         width: 1.6rem;
+         height: 1.6rem;
+         padding: 0;
+      }
+   }
+
+   .skill-catalog-scroll {
+      flex: 1 1 auto;
+      overflow-x: auto;
+      overflow-y: scroll;
+      min-height: 0;
+   }
+
+   .skill-catalog-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+
+      th,
+      td {
+         padding: 0.15rem 0.25rem;
+         vertical-align: middle;
+         border-bottom: 1px solid color-mix(in srgb, var(--highlight-color-primary), transparent 75%);
+      }
+
+      th {
+         white-space: nowrap;
+      }
+
+      input,
+      select {
+         width: 100%;
+         min-width: 5rem;
+         height: 1.65rem;
+         min-height: 1.65rem;
+         padding: 0.1rem 0.25rem;
+         margin: 0;
+         font-size: 0.76rem;
+      }
+
+      input {
+         min-width: 6rem;
+      }
+
+      textarea {
+         width: 100%;
+         min-height: 1.65rem;
+         height: 1.65rem;
+         font-size: 0.76rem;
+         resize: vertical;
+      }
+   }
+
+   .skill-catalog-specializations {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.15rem;
+      min-width: 9rem;
+
+      form {
+         display: inline-flex;
+         align-items: center;
+         gap: 0.15rem;
+         margin: 0;
+
+         input {
+            width: 6.5rem;
+            min-width: 0;
+         }
+
+         button {
+            min-width: 1.15rem;
+            min-height: 1.2rem;
+            width: 1.15rem;
+            height: 1.2rem;
+            padding: 0;
+            line-height: 1;
+         }
+      }
+   }
+
+   .skill-catalog-specialization {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.15rem;
+      padding: 0.05rem 0.25rem;
+      border: 1px solid var(--highlight-color-primary);
+      border-radius: 0.25rem;
+      white-space: nowrap;
+
+      button {
+         min-width: 1rem;
+         width: 1rem;
+         height: 1rem;
+         min-height: 1rem;
+         padding: 0;
+         line-height: 1;
+         border: none;
+         background: transparent;
+         color: var(--highlight-color-primary);
+         cursor: pointer;
+
+         &:hover {
+            color: #ff6b7a;
+         }
+      }
+   }
+
+   .skill-catalog-delete {
+      min-width: 2rem;
+      min-height: 1.65rem;
+      height: 1.65rem;
+   }
+}
+
+.sr3e-skill-catalog-menu {
+   width: 100%;
+   margin-bottom: 0.5rem;
+   white-space: nowrap;
+}

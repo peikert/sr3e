@@ -73,7 +73,7 @@
    });
 </script>
 
-<Foldout label={localize(localization.movement)}>
+<Foldout label={localize(localization.movement)} collapsible={false}>
    <div class="stat-card-grid">
       <StatCard label={localize(localization?.walking)}>
          <span class="attribute-value">{$walking ?? 0}</span>

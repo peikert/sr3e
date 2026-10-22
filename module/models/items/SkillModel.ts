@@ -12,6 +12,13 @@ export default class SkillModel extends foundry.abstract.TypeDataModel<SkillSche
         required: true,
         initial: "active",
       }),
+      description: new StringField({
+        required: true,
+        initial: "",
+      }),
+      specializationOptions: new ArrayField(new StringField(), {
+        initial: [],
+      }),
       activeSkill: new SchemaField({
         value: new NumberField({
           required: true,
@@ -94,6 +101,8 @@ type LanguageSkillSchema = {
 
 type SkillSchema = {
   skillType: StringField;
+  description: StringField;
+  specializationOptions: ArrayField<StringField>;
   activeSkill: SchemaField<ActiveSkillSchema>;
   knowledgeSkill: SchemaField<KnowledgeSkillSchema>;
   languageSkill: SchemaField<LanguageSkillSchema>;

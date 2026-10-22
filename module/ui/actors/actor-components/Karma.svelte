@@ -54,9 +54,9 @@ onDestroy(() => storeManager.Unsubscribe(actor));
 </script>
 
 {#if actor}
-   <Foldout label={localize(localization.karma)}>
+   <Foldout label={localize(localization.karma)} collapsible={false}>
       <div class="stat-card-grid">
-         <StatCard label={localize(localization.karmaPool)} onclick={($karmaPoolValue ?? 0) > 0 ? () => { void handleUseKarmaPool(); } : undefined}>
+         <StatCard label={localize(localization.karmaPool)} description={localize(CONFIG.SR3E.DICE_POOLS.karmaDescription)} onclick={($karmaPoolValue ?? 0) > 0 ? () => { void handleUseKarmaPool(); } : undefined}>
             <span class="attribute-value">{$karmaPool ?? 0}</span>
          </StatCard>
          <StatCard label={localize(localization.goodKarma)}>

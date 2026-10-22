@@ -14,6 +14,12 @@ export default class EssenceStat extends foundry.abstract.DataModel<
         required: true,
         initial: 0,
       }),
+      bioIndex: new NumberField({
+        required: true,
+        initial: 9,
+        integer: true,
+        min: 0,
+      }),
     };
   }
 }
@@ -21,4 +27,5 @@ export default class EssenceStat extends foundry.abstract.DataModel<
 type EssenceStatSchema = {
   value: NumberField;
   mod: NumberField;
+  bioIndex: NumberField;
 };

@@ -76,10 +76,15 @@
       "sorcerer": "Sorcerer"
     },
     "attributes": {
+      "attributeVisibilityHint": "Hidden attributes remain available for rolls and calculations.",
       "attributes": "Attributes",
+      "bioIndex": "Bio Index",
+      "bioindex": "Bio Index",
       "body": "Body",
       "charisma": "Charisma",
+      "customizeDisplay": "Customize display",
       "essence": "Essence",
+      "initiationGrade": "Initiation Grade",
       "initiative": "Initiative",
       "intelligence": "Intelligence",
       "isBurnedOut": "Burned Out",
@@ -115,6 +120,12 @@
       "karma": "Karma",
       "movement": "Movement",
       "profile": "Profile"
+    },
+    "characterSheet": {
+      "connections": "Connections",
+      "gear": "Gear",
+      "main": "Main",
+      "notes": "Notes"
     },
     "commodity": {
       "commodity": "Commodity Profile",
@@ -169,13 +180,28 @@
     },
     "dicePools": {
       "astral": "Astral",
+      "astralCombat": "Astral Combat",
+      "astralCombatDescription": "Use for Astral Combat Tests. The pool is half the sum of Intelligence, Willpower, and Charisma, rounded down.",
+      "astralDescription": "Initiates have a pool equal to their grade. It can support tests on the astral or metaplanes, except Magical Skill Tests.",
       "athletics": "Athletics",
+      "athleticsDescription": "Derived as half the sum of Quickness and Strength, rounded down.",
       "combat": "Combat",
+      "combatDescription": "Use for offensive and defensive combat-related tests, including dodging and resisting damage. The pool is half the sum of Quickness, Intelligence, and Willpower, rounded down.",
       "control": "Control",
+      "controlDescription": "Use for tests while controlling a rigged vehicle. With a Vehicle Control Rig, calculate as Reaction plus twice the rig rating. Only characters with a rig can use it.",
+      "customizeDisplay": "Customize display",
       "dicePools": "Dice Pools",
       "hacking": "Hacking",
+      "hackingDescription": "Available while using a hot ASIST interface. Calculate as Intelligence plus cyberdeck MPCP, divided by 3 and rounded down; use for Matrix tests.",
+      "karmaDescription": "Karma Pool rules vary by table. This system currently calculates the pool as 1 plus the metatype-adjusted floor of lifetime Karma times its configured factor; the tiered rates in the supplied house-rule text are not implemented.",
+      "poolNotAllowedWarning": "This character is not allowed to use that dice pool.",
+      "poolPermissionHint": "Choose which dice pools are shown and available to use.",
       "social": "Social",
-      "spell": "Spell"
+      "socialDescription": "Derived as half the sum of Charisma and Intelligence, rounded down.",
+      "spell": "Spell",
+      "spellDescription": "Use to augment Sorcery Tests, Spell Defense, and relevant Drain Resistance Tests. Calculate as Intelligence plus Willpower plus Magic, divided by 3 and rounded down.",
+      "task": "Task",
+      "taskDescription": "Enter the number granted by active cyberware or bioware. Use for Technical, Build/Repair, Knowledge, and Language skill tests; it does not modify Perception, Reaction, or other pools."
     },
     "effects": {
       "actions": "Actions",
@@ -233,6 +259,20 @@
       "weapon": "Weapon",
       "wearable": "Wearable"
     },
+    "general": {
+      "bioIndex": "Bio Index",
+      "burnedKarma": "Burned Karma",
+      "customizeDisplay": "Customize display",
+      "essence": "Essence",
+      "general": "General",
+      "generalVisibilityHint": "Hidden values remain available for calculations.",
+      "goodKarma": "Good Karma",
+      "initiateGrade": "Initiate Grade",
+      "karmaPool": "Karma Pool",
+      "karmaTotal": "Karma Total",
+      "running": "Running",
+      "walking": "Walking"
+    },
     "guide": {
       "actorbroadcaster": "<strong>Broadcaster</strong> — a news/signal source that feeds the scrolling news ticker; not a combatant.",
       "actorcharacter": "<strong>Character</strong> — a player or NPC character: attributes, skills, gear, magic, and vehicles.",
@@ -284,12 +324,15 @@
       "sheettitle": "The Character Sheet"
     },
     "health": {
+      "burnKarmaEditConfirm": "The Burned Karma amount will be deducted from the Karma Pool, and Hand of God will no longer be available. Continue?",
       "deadly": "Deadly",
       "health": "Health",
       "isAlive": "Alive",
       "light": "Light",
       "medium": "Medium",
       "miraculousSurvival": "Miraculous Survival",
+      "miraculousSurvivalConfirm": "Hand of God will save your life and reset overflow to 0. It will burn all remaining Karma Pool and Good Karma, and can only be used once in a character's lifetime. Continue?",
+      "miraculousSurvivalResetConfirm": "Hand of God will be available again. Continue?",
       "overflow": "Overflow",
       "penalty": "Wound Penalty",
       "physical": "Physical",
@@ -566,12 +609,25 @@
       "sail": "Sail"
     },
     "profile": {
+      "addConnection": "Add Connection",
       "age": "Age",
+      "connection": "Connection",
+      "connectionName": "Name",
+      "connections": "Connections",
+      "details": "Details",
+      "eyeColor": "Eye Color",
+      "hairColor": "Hair Color",
       "height": "Height",
-      "isDetailsOpen": "Details Open",
+      "loyalty": "Loyalty",
       "metaType": "Metatype",
       "names": "Names",
-      "quote": "Quote",
+      "notes": "Notes",
+      "publicReputation": "Public Reputation",
+      "realName": "Real Name",
+      "removeConnection": "Remove Connection",
+      "streetName": "Name",
+      "streetReputation": "Street Reputation",
+      "strengthsWeaknesses": "Strengths and Weaknesses",
       "weight": "Weight"
     },
     "reloadMechanism": {

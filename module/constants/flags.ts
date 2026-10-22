@@ -8,6 +8,11 @@ export const FLAGS = {
 		IS_CHARACTER_CREATION: "isCharacterCreation",
 		ATTRIBUTE_ASSIGNMENT_LOCKED: "attributeAssignmentLocked",
 		IS_SHOPPING_STATE: "isShoppingState",
+		EDIT_MODE_ALLOWED: "editModeAllowed",
+		IS_EDIT_MODE: "isEditMode",
+		DISABLED_DICE_POOLS: "disabledDicePools",
+		HIDDEN_ATTRIBUTES: "hiddenAttributes",
+		HIDDEN_GENERAL: "hiddenGeneral",
 	},
 } as const;
 

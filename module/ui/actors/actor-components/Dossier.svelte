@@ -4,7 +4,6 @@ import { localize } from "../../../services/utilities";
 import type { IStoreManager } from "../../../utilities/IStoreManager";
 import { StoreManager } from "../../../utilities/StoreManager.svelte";
 import Foldout from "./Foldout.svelte";
-import Switch from "../../common-components/Switch.svelte";
 import SkillsActive from "./skills/SkillsActive.svelte";
 import SkillsKnowledge from "./skills/SkillsKnowledge.svelte";
 import SkillsLanguage from "./skills/SkillsLanguage.svelte";
@@ -17,11 +16,12 @@ import ActiveEffectsViewer from "../../common-components/ActiveEffectsViewer.sve
 import RatsRace from "./rats-race/RatsRace.svelte";
 import { DOSSIER_TAB_FLAG, type DossierTab, isDossierTab, dossierTabForItem, canShowGrimoireTab } from "./dossierTabs";
 
-let { actor: _actor }: { actor: Actor } = $props();
+let { actor: _actor, section: sectionProp = "main" }: { actor: Actor; section?: "main" | "gear" } = $props();
 const actor = untrack(() => _actor);
+const section = untrack(() => sectionProp);
 const storeManager: IStoreManager = StoreManager.Instance as IStoreManager;
-const activeTabStore = storeManager.GetFlagStore<DossierTab>(actor, DOSSIER_TAB_FLAG, "active");
-const rowViewStore = storeManager.GetFlagStore<boolean>(actor, "dossierRowView", false);
+const tabFlag = section === "gear" ? "gearDossierTab" : DOSSIER_TAB_FLAG;
+const activeTabStore = storeManager.GetFlagStore<DossierTab>(actor, tabFlag, section === "gear" ? "inventory" : "active");
 const magic = storeManager.GetSimpleStatROStore(actor, "attributes.magic");
 const isBurnedOut = storeManager.GetRWStore<boolean>(actor, "attributes.isBurnedOut");
 storeManager.Subscribe(actor);
@@ -40,7 +40,6 @@ let transactionItems = $state<Item[]>([]);
 let magicItems = $state<Item[]>([]);
 let cyberdeckItems = $state<Item[]>([]);
 let matrixProgramItems = $state<Item[]>([]);
-let isRowView = $state($rowViewStore);
 
 function rebuildDossierItems() {
    const items = [...((actor as any).items ?? [])];
@@ -78,7 +77,9 @@ const onItemCreate = (item: Item) => {
    if (!belongsToActor(item)) return;
    const tab = dossierTabForItem(item);
    if (tab === "grimoire" && !canShowGrimoireTab($magic, $isBurnedOut)) return;
-   if (tab) $activeTabStore = tab;
+   if (tab && (section === "gear" ? ["inventory", "garage", "ratsrace"].includes(tab) : !["inventory", "garage", "ratsrace"].includes(tab))) {
+      $activeTabStore = tab;
+   }
 };
 
 const createHookId = Hooks.on("createItem", onItemCreate);
@@ -98,31 +99,23 @@ const languageSkills = $derived(bySkillType("language"));
 const isAwakened = $derived(canShowGrimoireTab($magic, $isBurnedOut));
 const hasCyberdeck = $derived(cyberdeckItems.length > 0);
 const hasMatrixTab = $derived(hasCyberdeck || matrixProgramItems.length > 0);
-const hasAugmentationsTab = $derived(augmentationItems.length > 0);
+const hasAugmentationsTab = true;
 
 $effect(() => {
-   isRowView = $rowViewStore;
-});
-
-$effect(() => {
-   rowViewStore.set(isRowView);
-});
-
-$effect(() => {
-   if (!isDossierTab($activeTabStore)) $activeTabStore = "active";
+   const isGearTab = ["inventory", "garage", "ratsrace"].includes($activeTabStore);
+   if (!isDossierTab($activeTabStore) || (section === "gear" ? !isGearTab : isGearTab)) {
+      $activeTabStore = section === "gear" ? "inventory" : "active";
+   }
    if (!isAwakened && $activeTabStore === "grimoire") $activeTabStore = "active";
    if (!hasMatrixTab && $activeTabStore === "matrix") $activeTabStore = "active";
    if (!hasAugmentationsTab && $activeTabStore === "augmentations") $activeTabStore = "active";
 });
 </script>
 
-<Foldout label="Dossier">
-   <div class="skills-component" class:dossier-row-view={isRowView}>
+<Foldout label={section === "gear" ? localize(CONFIG.SR3E.CHARACTER_SHEET.gear) : "Dossier"} collapsible={false}>
+   <div class="skills-component">
       <div class="skills-register">
-         <div class="dossier-view-toggle" title="Rows View">
-            <span>Rows</span>
-            <Switch bind:checked={isRowView} ariaLabel="Rows view" />
-         </div>
+         {#if section === "main"}
          <button
             type="button"
             class="skills-register-tab"
@@ -149,18 +142,6 @@ $effect(() => {
                onclick={() => ($activeTabStore = "grimoire")}
             ><span>Grimoire</span></button>
          {/if}
-         <button
-            type="button"
-            class="skills-register-tab"
-            class:active={$activeTabStore === "inventory"}
-            onclick={() => ($activeTabStore = "inventory")}
-         ><span>{localize(CONFIG.SR3E.INVENTORY.inventory)}</span></button>
-         <button
-            type="button"
-            class="skills-register-tab"
-            class:active={$activeTabStore === "garage"}
-            onclick={() => ($activeTabStore = "garage")}
-         ><span>{localize(CONFIG.SR3E.INVENTORY.garage)}</span></button>
          {#if hasMatrixTab}
             <button
                type="button"
@@ -183,34 +164,36 @@ $effect(() => {
             class:active={$activeTabStore === "effects"}
             onclick={() => ($activeTabStore = "effects")}
          ><span>{localize(CONFIG.SR3E.INVENTORY.effects)}</span></button>
-         <button
-            type="button"
-            class="skills-register-tab"
-            class:active={$activeTabStore === "ratsrace"}
-            onclick={() => ($activeTabStore = "ratsrace")}
-         ><span>Rat's Race</span></button>
+         {:else}
+            <button type="button" class="skills-register-tab" class:active={$activeTabStore === "inventory"}
+               onclick={() => ($activeTabStore = "inventory")}><span>{localize(CONFIG.SR3E.INVENTORY.inventory)}</span></button>
+            <button type="button" class="skills-register-tab" class:active={$activeTabStore === "garage"}
+               onclick={() => ($activeTabStore = "garage")}><span>{localize(CONFIG.SR3E.INVENTORY.garage)}</span></button>
+            <button type="button" class="skills-register-tab" class:active={$activeTabStore === "ratsrace"}
+               onclick={() => ($activeTabStore = "ratsrace")}><span>Rat's Race</span></button>
+         {/if}
       </div>
       <div class="skills-content">
          <div class="skills-content-inner">
             {#if $activeTabStore === "active"}
-               <SkillsActive {actor} skills={activeSkills} rowView={isRowView} />
+               <SkillsActive {actor} skills={activeSkills} />
             {:else if $activeTabStore === "knowledge"}
-               <SkillsKnowledge {actor} skills={knowledgeSkills} rowView={isRowView} />
+               <SkillsKnowledge {actor} skills={knowledgeSkills} />
             {:else if $activeTabStore === "language"}
-               <SkillsLanguage {actor} skills={languageSkills} rowView={isRowView} />
+               <SkillsLanguage {actor} skills={languageSkills} />
             {:else if $activeTabStore === "grimoire" && isAwakened}
-               <Grimoire {actor} items={[...spellItems, ...adeptPowerItems]} rowView={isRowView} />
-            {:else if $activeTabStore === "inventory"}
-               <Inventory {actor} rowView={isRowView} />
-            {:else if $activeTabStore === "garage"}
+               <Grimoire {actor} items={[...spellItems, ...adeptPowerItems]} />
+            {:else if section === "gear" && $activeTabStore === "inventory"}
+               <Inventory {actor} />
+            {:else if section === "gear" && $activeTabStore === "garage"}
                <Garage {actor} />
             {:else if $activeTabStore === "matrix" && hasMatrixTab}
                <Matrix {actor} cyberdecks={cyberdeckItems} programs={matrixProgramItems} />
             {:else if $activeTabStore === "augmentations" && hasAugmentationsTab}
-               <Augmentations {actor} items={augmentationItems} rowView={isRowView} />
+               <Augmentations {actor} items={augmentationItems} />
             {:else if $activeTabStore === "effects"}
                <ActiveEffectsViewer document={actor} />
-            {:else if $activeTabStore === "ratsrace"}
+            {:else if section === "gear" && $activeTabStore === "ratsrace"}
                <RatsRace {actor} transactions={transactionItems} />
             {/if}
          </div>

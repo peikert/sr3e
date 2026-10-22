@@ -4,6 +4,7 @@ type KarmaSchema = {
   goodKarma: NumberField;
   karmaPool: EmbeddedDataField<typeof SimpleStat>;
   karmaPoolCeiling: NumberField;
+  burnedKarma: NumberField;
   pendingKarmaReward: NumberField;
   readyForCommit: BooleanField;
   lifetimeKarma: NumberField;
@@ -27,6 +28,14 @@ export default class KarmaModel extends foundry.abstract.DataModel<
         required: true,
         initial: 1,
         integer: true,
+      }),
+      // null = not yet tracked (legacy actor); derived on first use
+      burnedKarma: new NumberField({
+        required: false,
+        nullable: true,
+        initial: null,
+        integer: true,
+        min: 0,
       }),
       pendingKarmaReward: new NumberField({
         required: true,

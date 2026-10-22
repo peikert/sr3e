@@ -12,24 +12,41 @@ import { claimPendingResponse } from "../../../services/combat/engine/responseIn
 import { submitContestResponse } from "../../../services/combat/engine/contestCoordinator";
 import type { RollSnapshot } from "../../../services/combat/engine/types";
 import type { ProcedureSetup } from "../../../services/combat/procedures/simpleSetups";
+import { resolveInitiativeFormula } from "../../../services/effects/matrixInitiativeFormula";
 import FieldLabel from "../../common-components/FieldLabel.svelte";
 
 interface Props {
    actor: SR3EActor;
    attributeKey: string;
    label: string;
+   readOnly?: boolean;
+   scalarValue?: boolean;
 }
 
 import { untrack } from "svelte";
-let { actor: _actor, attributeKey: _attributeKey, label }: Props = $props();
+let {
+   actor: _actor,
+   attributeKey: _attributeKey,
+   label,
+   readOnly: readOnlyProp = false,
+   scalarValue: scalarValueProp = false,
+}: Props = $props();
 const actor = untrack(() => _actor);
 const attributeKey = untrack(() => _attributeKey);
+const readOnly = untrack(() => readOnlyProp);
+const scalarValue = untrack(() => scalarValueProp);
 const storeManager: IStoreManager = StoreManager.Instance as IStoreManager;
-const attributeValueStore = storeManager.GetRWStore<number>(actor, `attributes.${attributeKey}.value`);
-const attributeTotalStore = storeManager.GetSimpleStatROStore(actor, `attributes.${attributeKey}`);
+const attributeValueStore = storeManager.GetRWStore<number>(
+   actor,
+   `attributes.${attributeKey}${scalarValue ? "" : ".value"}`,
+);
+const attributeTotalStore = scalarValue
+   ? attributeValueStore
+   : storeManager.GetSimpleStatROStore(actor, `attributes.${attributeKey}`);
 const isCharacterCreation = storeManager.GetFlagStore(actor, FLAGS.ACTOR.IS_CHARACTER_CREATION, false);
 const attributeLocked = storeManager.GetFlagStore(actor, FLAGS.ACTOR.ATTRIBUTE_ASSIGNMENT_LOCKED, false);
 const isShoppingState = storeManager.GetFlagStore<boolean>(actor, FLAGS.ACTOR.IS_SHOPPING_STATE, false);
+const isEditMode = storeManager.GetFlagStore<boolean>(actor, FLAGS.ACTOR.IS_EDIT_MODE, false);
 const creationPointsStore = storeManager.GetRWStore<number>(actor, "creation.attributePoints");
 const attrKarmaSession = storeManager.GetShallowStore<{ active: boolean; attrSnapshot: Record<string, number>; stagedDeltas: Record<string, number> }>(
     actor, "shoppingKarmaSession", { active: false, attrSnapshot: {}, stagedDeltas: {} }
@@ -38,28 +55,35 @@ const spendingService = AttributeSpendingService.Instance();
 const isDerivedAttribute = $derived(
    attributeKey === "reaction" ||
    attributeKey === "essence" ||
+   attributeKey === "essence.bioIndex" ||
    attributeKey === "magic" ||
    attributeKey === "initiative"
 );
-const canRoll = attributeKey !== "essence" && attributeKey !== "initiative";
-const isKarmaMode = $derived($isShoppingState && !$isCharacterCreation);
+const canRoll = !readOnly && attributeKey !== "essence" && attributeKey !== "essence.bioIndex";
+const isKarmaMode = $derived($isShoppingState && !$isCharacterCreation && !$isEditMode);
 const rawDisplayValue = $derived(
-    isKarmaMode && $attrKarmaSession?.active
+    scalarValue
+        ? $attributeTotalStore
+        : isKarmaMode && $attrKarmaSession?.active
         ? ($attrKarmaSession.attrSnapshot[attributeKey] ?? $attributeValueStore) + ($attrKarmaSession.stagedDeltas?.[attributeKey] ?? 0)
         : $attributeTotalStore
 );
 // Essence is the one attribute expressed to a decimal place (see EssenceStat)
 // — summing its .value and .mod as floats can land on e.g. 5.699999999999999.
-const displayValue = $derived(
-    attributeKey === "essence" ? rawDisplayValue.toFixed(1) : rawDisplayValue
-);
-const showChevrons = $derived(
-   !isDerivedAttribute && (
-      ($isCharacterCreation && !$attributeLocked) || isKarmaMode
-   )
-);
+const reactionTotalStore = storeManager.GetSimpleStatROStore(actor, "attributes.reaction");
+const displayValue = $derived.by(() => {
+    if (attributeKey === "initiative") {
+        $attributeTotalStore;
+        $reactionTotalStore;
+        const { dice, base } = resolveInitiativeFormula(actor as never);
+        return `${dice}D6+${base}`;
+    }
+    return attributeKey === "essence" ? rawDisplayValue.toFixed(1) : rawDisplayValue;
+});
+const showChevrons = $derived(!readOnly && !isDerivedAttribute && $isEditMode);
 function canIncrease(): boolean {
    if (!actor) return false;
+   if ($isEditMode) return !isDerivedAttribute;
    $attrKarmaSession; // reactive dep — session changes drive re-eval in karma mode
    $attributeValueStore;
    if (isKarmaMode) {
@@ -71,6 +95,7 @@ function canIncrease(): boolean {
 
 function canDecrease(): boolean {
    if (!actor) return false;
+   if ($isEditMode) return !isDerivedAttribute && $attributeValueStore > 1;
    $attrKarmaSession; // reactive dep
    $attributeValueStore;
    if (isKarmaMode) {
@@ -80,6 +105,10 @@ function canDecrease(): boolean {
 }
 function increaseAttribute(): void {
    if (!actor) return;
+   if ($isEditMode) {
+      attributeValueStore.set($attributeValueStore + 1);
+      return;
+   }
    if (isKarmaMode) {
       if (!KarmaSpendingService.Instance().canStageAttrIncrement(actor, attributeKey)) return;
       KarmaSpendingService.Instance().stageAttrIncrement(actor, attributeKey);
@@ -89,7 +118,11 @@ function increaseAttribute(): void {
 }
 
 function onRollClick(e: MouseEvent): void {
-    if ($isCharacterCreation || $isShoppingState || !canRoll) return;
+    if ($isEditMode || !canRoll) return;
+    if (attributeKey === "initiative") {
+        void actor.rollInitiative();
+        return;
+    }
     const setup = buildAttributeSetup(actor, attributeKey, label);
     const actorId = (actor as unknown as { id?: string }).id ?? "";
     const pendingContest = claimPendingResponse(actorId);
@@ -98,16 +131,22 @@ function onRollClick(e: MouseEvent): void {
         openComposer(responseSetup, actor);
         return;
     }
-    const hasTargets = (game.user?.targets?.size ?? 0) > 0;
-    if (e.shiftKey || hasTargets) {
-        openComposer(setup, actor);
-    } else {
+    // Plain click opens the composer so the target number and modifiers can be set;
+    // Ctrl-click rolls immediately with the default target number.
+    if (e.ctrlKey || e.metaKey) {
         void executeProcedure(setup, actor as never);
+    } else {
+        openComposer(setup, actor);
     }
 }
 
 function decreaseAttribute(): void {
    if (!actor) return;
+   if ($isEditMode) {
+      if ($attributeValueStore <= 1) return;
+      attributeValueStore.set($attributeValueStore - 1);
+      return;
+   }
    if (isKarmaMode) {
       if (!KarmaSpendingService.Instance().canStageAttrDecrement(actor, attributeKey)) return;
       KarmaSpendingService.Instance().stageAttrDecrement(actor, attributeKey);
@@ -120,9 +159,9 @@ function decreaseAttribute(): void {
 <div class="attribute-card">
    <div class="attribute-card-shadow"></div>
    <div
-      class="attribute-card-outline{canRoll && !$isCharacterCreation && !$isShoppingState ? ' rollable' : ''}"
-      role={canRoll && !$isCharacterCreation && !$isShoppingState ? 'button' : undefined}
-      tabindex={canRoll && !$isCharacterCreation && !$isShoppingState ? 0 : undefined}
+      class="attribute-card-outline{canRoll && !$isEditMode ? ' rollable' : ''}"
+      role={canRoll && !$isEditMode ? 'button' : undefined}
+      tabindex={canRoll && !$isEditMode ? 0 : undefined}
       onclick={(e) => onRollClick(e)}
       onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && onRollClick(new MouseEvent('click'))}
    >

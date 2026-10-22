@@ -2,33 +2,17 @@
    import { untrack } from "svelte";
    import { StoreManager } from "../../../utilities/StoreManager.svelte";
    import type { IStoreManager } from "../../../utilities/IStoreManager";
-   import { CreationPointsService } from "../../../services/character-creation/CreationPointsService";
    import { FLAGS } from "../../../constants/flags";
-   import { KarmaSpendingService } from "../../../services/karma/KarmaSpendingService";
+   import { CreationPointsService } from "../../../services/character-creation/CreationPointsService";
 
    const { actor: _actor } = $props<{ actor: Actor }>();
    const actor = untrack(() => _actor);
    const storeManager: IStoreManager = StoreManager.Instance as IStoreManager;
-   const isCharacterCreation = storeManager.GetFlagStore(
+   const isCharacterCreation = storeManager.GetFlagStore<boolean>(
       actor,
       FLAGS.ACTOR.IS_CHARACTER_CREATION,
       false,
    );
-   const isShoppingState = storeManager.GetFlagStore(actor, FLAGS.ACTOR.IS_SHOPPING_STATE, false);
-
-   async function handleToggle() {
-      if ($isCharacterCreation) {
-         await terminateCreation();
-         return;
-      }
-      if ($isShoppingState) {
-         KarmaSpendingService.Instance().commitAttrSession(actor);
-         await isShoppingState.set(false);
-      } else {
-         KarmaSpendingService.Instance().startAttrSession(actor);
-         await isShoppingState.set(true);
-      }
-   }
 
    async function terminateCreation() {
       const service = CreationPointsService.Instance();
@@ -65,12 +49,12 @@
    }
 </script>
 
+{#if $isCharacterCreation}
 <button
    type="button"
-   class="header-control icon fa-solid fa-cart-shopping {$isShoppingState || $isCharacterCreation
-      ? 'pulsing-green-cart'
-      : ''}"
-   onclick={handleToggle}
-   title={$isCharacterCreation ? "Finish Character Creation" : "Toggle Shopping Mode"}
-   aria-label={$isCharacterCreation ? "Finish Character Creation" : "Toggle Shopping Mode"}
+   class="header-control icon fa-solid fa-check"
+   onclick={() => void terminateCreation()}
+   title="Finish Character Creation"
+   aria-label="Finish Character Creation"
 ></button>
+{/if}

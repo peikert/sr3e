@@ -126,9 +126,13 @@ describe("registerPoolRefreshHook", () => {
         expect(update).toHaveBeenCalledWith({
             "system.dicePools.combat.spent": 0,
             "system.dicePools.astral.spent": 0,
+            "system.dicePools.astralCombat.spent": 0,
             "system.dicePools.hacking.spent": 0,
             "system.dicePools.control.spent": 0,
             "system.dicePools.spell.spent": 0,
+            "system.dicePools.athletics.spent": 0,
+            "system.dicePools.social.spent": 0,
+            "system.dicePools.task.spent": 0,
         });
     });
 

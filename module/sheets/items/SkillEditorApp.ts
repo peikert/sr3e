@@ -2,6 +2,7 @@ import { mount, unmount } from "svelte";
 import ActiveSkillEditorApp from "../../ui/items/skill-editor/ActiveSkillEditorApp.svelte";
 import KnowledgeSkillEditorApp from "../../ui/items/skill-editor/KnowledgeSkillEditorApp.svelte";
 import LanguageSkillEditorApp from "../../ui/items/skill-editor/LanguageSkillEditorApp.svelte";
+import { injectItemValidationButton } from "./itemValidationButton";
 
 type SvelteApp = Record<string, unknown>;
 
@@ -107,7 +108,10 @@ export class SkillEditorApp extends foundry.applications.api.ApplicationV2 {
         try {
             const form = windowContent.parentNode as HTMLElement | null;
             const header = form?.querySelector?.("header.window-header") as HTMLElement | null;
-            if (header) this.#injectCommitButton(header);
+            if (header) {
+                this.#injectCommitButton(header);
+                injectItemValidationButton(this.#skill, header);
+            }
         } catch { /* no-op */ }
 
     }

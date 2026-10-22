@@ -71,6 +71,11 @@ import { applyFontSetting, registerFontSettings } from "./module/services/settin
 import { registerGuideKeybinding } from "./module/foundry/hooks/registerGuideKeybinding";
 import { showFirstLoginGuideTip } from "./module/foundry/hooks/firstLoginGuideTip";
 import { registerInitiativePlaceholderIconHook } from "./module/foundry/hooks/initiativePlaceholderIcon";
+import {
+   migrateActorSkillsToCatalog,
+   registerSkillCatalogHooks,
+} from "./module/services/skills/skillCatalog";
+import { registerSkillCatalogDirectoryButton } from "./module/sheets/items/SkillCatalogApp";
 
 
 // Configure global aliases FIRST, before any model imports happen
@@ -126,6 +131,8 @@ function registerDocumentTypes(registrations: SR3EDocumentRegistration[]): void 
 
 async function registerHooks(): Promise<void> {
    console.log("SR3E | Registering system hooks");
+   registerSkillCatalogHooks();
+   registerSkillCatalogDirectoryButton();
 
    Hooks.once(hooks.init, async () => {
       // Configure custom fonts - must be done before 'setup' hook
@@ -316,7 +323,13 @@ async function registerHooks(): Promise<void> {
       console.log("SR3E | CONFIG.SR3E initialized, localize() ready");
    });
 
-   Hooks.once(hooks.ready, () => {
+   Hooks.once(hooks.ready, async () => {
+      try {
+         await migrateActorSkillsToCatalog();
+      } catch (error) {
+         console.error("SR3E | Could not migrate character skills to the global catalog", error);
+         ui.notifications.error("Skill catalog migration failed. See the console for details.");
+      }
       applySheetColorSettings();
       applyRemSizeSetting();
       applyWindowFocusBlurSetting();

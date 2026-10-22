@@ -54,11 +54,13 @@ function deselectAll() {
                     <th>Name</th>
                     <th>{localize(CONFIG.SR3E.DICE_POOLS.combat)}</th>
                     <th>{localize(CONFIG.SR3E.DICE_POOLS.astral)}</th>
+                    <th>{localize(CONFIG.SR3E.DICE_POOLS.astralCombat)}</th>
                     <th>{localize(CONFIG.SR3E.DICE_POOLS.hacking)}</th>
                     <th>{localize(CONFIG.SR3E.DICE_POOLS.control)}</th>
                     <th>{localize(CONFIG.SR3E.DICE_POOLS.spell)}</th>
                     <th>{localize(CONFIG.SR3E.DICE_POOLS.athletics)}</th>
                     <th>{localize(CONFIG.SR3E.DICE_POOLS.social)}</th>
+                    <th>{localize(CONFIG.SR3E.DICE_POOLS.task)}</th>
                 </tr>
             </thead>
             <tbody>

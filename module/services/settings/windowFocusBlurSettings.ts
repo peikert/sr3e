@@ -1,14 +1,17 @@
 import WindowFocusBlurSettingsApp from "../../foundry/applications/WindowFocusBlurSettingsApp";
 import {
     applyWindowFocusBlur,
+    applyWindowFocusDesaturation,
     applyWindowFocusOpacity,
     applyWindowFocusShrink,
     DEFAULT_WINDOW_FOCUS_BLUR_PX,
+    DEFAULT_WINDOW_FOCUS_DESATURATION,
     DEFAULT_WINDOW_FOCUS_OPACITY,
     DEFAULT_WINDOW_FOCUS_OPACITY_PERCENT,
     DEFAULT_WINDOW_FOCUS_SHRINK,
     DEFAULT_WINDOW_FOCUS_SHRINK_PERCENT,
     getWindowFocusBlur,
+    windowFocusDesaturationSetting,
     getWindowFocusOpacityPercent,
     getWindowFocusShrinkPercent,
     windowFocusOpacitySetting,
@@ -25,6 +28,16 @@ export function registerWindowFocusBlurSettings(): void {
         type: Number,
         default: DEFAULT_WINDOW_FOCUS_BLUR_PX,
         onChange: (value: number) => applyWindowFocusBlur(value),
+    });
+
+    (game.settings as any).register(windowFocusBlurSettingKeys.moduleId, windowFocusBlurSettingKeys.windowFocusDesaturation, {
+        name: "Desaturate Unfocused Windows",
+        hint: "Reduces the color saturation of unfocused application windows.",
+        scope: "client",
+        config: false,
+        type: Boolean,
+        default: DEFAULT_WINDOW_FOCUS_DESATURATION,
+        onChange: (enabled: boolean) => applyWindowFocusDesaturation(enabled),
     });
 
     (game.settings as any).register(windowFocusBlurSettingKeys.moduleId, windowFocusBlurSettingKeys.windowFocusShrink, {
@@ -78,6 +91,7 @@ export function registerWindowFocusBlurSettings(): void {
 
 export function applyWindowFocusBlurSetting(): void {
     applyWindowFocusBlur(getWindowFocusBlur());
+    applyWindowFocusDesaturation(windowFocusDesaturationSetting());
     applyWindowFocusShrink(windowFocusShrinkSetting(), getWindowFocusShrinkPercent());
     applyWindowFocusOpacity(windowFocusOpacitySetting(), getWindowFocusOpacityPercent());
 }

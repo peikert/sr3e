@@ -147,13 +147,16 @@ function medicalProperties(): GadgetPropertyOption[] {
         stat("system.attributes.intelligence.mod",  localize(CONFIG.SR3E.ATTRIBUTES.intelligence)),
         stat("system.attributes.willpower.mod",     localize(CONFIG.SR3E.ATTRIBUTES.willpower)),
         stat("system.attributes.reaction.mod",      localize(CONFIG.SR3E.ATTRIBUTES.reaction)),
+        stat("system.attributes.initiationGrade.mod", localize(CONFIG.SR3E.ATTRIBUTES.initiationGrade)),
         stat("system.movement.walking.mod",  localize(CONFIG.SR3E.MOVEMENT.walking)),
         stat("system.movement.running.mod",  localize(CONFIG.SR3E.MOVEMENT.running)),
         stat("system.dicePools.combat.mod",  localize(CONFIG.SR3E.DICE_POOLS.combat)),
         stat("system.dicePools.astral.mod",  localize(CONFIG.SR3E.DICE_POOLS.astral)),
+        stat("system.dicePools.astralCombat.mod", localize(CONFIG.SR3E.DICE_POOLS.astralCombat)),
         stat("system.dicePools.hacking.mod", localize(CONFIG.SR3E.DICE_POOLS.hacking)),
         stat("system.dicePools.control.mod", localize(CONFIG.SR3E.DICE_POOLS.control)),
         stat("system.dicePools.spell.mod",   localize(CONFIG.SR3E.DICE_POOLS.spell)),
+        stat("system.dicePools.task.mod", localize(CONFIG.SR3E.DICE_POOLS.task)),
     ];
 }
 
