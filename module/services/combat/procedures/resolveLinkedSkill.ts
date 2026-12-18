@@ -1,3 +1,5 @@
+import { availableSorceryDice } from "../../spells/magicDefenseAccess";
+
 export type SkillSubSchema = {
     value?: number;
     linkedAttribute?: string;
@@ -12,13 +14,14 @@ export type SkillSystem = {
 };
 
 type Item = { id: string; name?: string; type: string; system: Record<string, unknown> };
-type Actor = { items: { get?: (id: string) => Item | undefined; contents?: Item[] } };
+type Actor = { items: { get?: (id: string) => Item | undefined; contents?: Item[] }; getFlag?: (scope: string, key: string) => unknown };
 
 export type LinkedSkillResolution = {
     skillId: string;
     specIndex: number | null;
     skill: Item;
     dice: number;
+    rawDice: number;
     linkedAttribute: string | null;
     specName: string | null;
     specHasOwnValue: boolean;
@@ -65,7 +68,8 @@ export function resolveLinkedSkill(
         skillId,
         specIndex,
         skill,
-        dice,
+        dice: availableSorceryDice(actor, skill, dice),
+        rawDice: dice,
         linkedAttribute: ss.linkedAttribute ?? null,
         specName,
         specHasOwnValue,

@@ -148,7 +148,7 @@ describe("skill catalog matching", () => {
         expect(catalogCopy.system.languageSkill).toEqual({
             value: 0,
             specializations: [],
-            readwrite: { value: 0 },
+            readwrite: { value: 0, purchasedValue: null, creationPurchases: [] },
         });
         expect(catalogCopy.flags).toEqual({
             sr3e: { skillCatalog: { definition: true } },

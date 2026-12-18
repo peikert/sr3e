@@ -1,6 +1,7 @@
 import { countSuccesses, canCurrentUserActFor } from "../engine/contestCoordinator";
 import { getKarmaActor, karmaBuySuccess, karmaPoolReroll, notifyKarmaSpendDeclined, type KarmaActor } from "./karmaRerollCore";
-import { applyDamageBoxesFromBaseline, type HealthBaseline } from "../damageApplication";
+import { applyDamageDistributionFromBaseline, type HealthBaseline } from "../damageApplication";
+import { getDamageDistribution } from "../itemSpecialEffects";
 import { resolveResistance, type ResistanceBuild, type ResistanceResult } from "../resistanceEngine";
 import { renderResistanceOutcome } from "../../../ui/combat/chat/renderResistanceOutcome";
 import { mergeMessageFlagAsGM } from "./messageRelay";
@@ -136,7 +137,16 @@ export async function handleResistanceDone(flag: ResistanceOutcomeFlag): Promise
 
     const { outcome } = computeResistanceOutcome(flag);
     if (outcome.applied && outcome.boxes > 0) {
-        await applyDamageBoxesFromBaseline(actor as never, flag.actorId, flag.baseline, outcome.trackKey, outcome.boxes);
+        const distribution = getDamageDistribution(actor as never, outcome.trackKey, outcome.boxes);
+        if (distribution.stunBoxes > 0 || distribution.physicalBoxes > 0) {
+            await applyDamageDistributionFromBaseline(
+                actor as never,
+                flag.actorId,
+                flag.baseline,
+                distribution.stunBoxes,
+                distribution.physicalBoxes,
+            );
+        }
     }
     if (typeof Hooks !== "undefined") Hooks.callAll("actorSystemRecalculated", actor);
 }

@@ -136,6 +136,12 @@
 	}
 }
 
+.preview.journal-content hr,
+.journal-page-content hr {
+	border: 0;
+	border-top: 1px solid var(--highlight-color-primary, #41e9ca);
+}
+
 form.application.sheet.sr3e.journal-search {
 	background: none;
 	overflow: visible;

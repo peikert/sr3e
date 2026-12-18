@@ -39,8 +39,14 @@ import CyberdeckModel from "./module/models/items/CyberdeckModel";
 import CyberdeckSheet from "./module/sheets/items/CyberdeckSheet";
 import MatrixProgramModel from "./module/models/items/MatrixProgramModel";
 import MatrixProgramSheet from "./module/sheets/items/MatrixProgramSheet";
+import MatrixHostModel from "./module/models/items/MatrixHostModel";
+import MatrixHostSheet from "./module/sheets/items/MatrixHostSheet";
 import AdeptPowerModel from "./module/models/items/AdeptPowerModel";
 import AdeptPowerSheet from "./module/sheets/items/AdeptPowerSheet";
+import CreaturePowerModel from "./module/models/items/CreaturePowerModel";
+import CreaturePowerSheet from "./module/sheets/items/CreaturePowerSheet";
+import MetamagicModel from "./module/models/items/MetamagicModel";
+import MetamagicSheet, { CatalogMetamagicSheet } from "./module/sheets/items/MetamagicSheet";
 import AugmentationModel from "./module/models/items/AugmentationModel";
 import AugmentationSheet from "./module/sheets/items/AugmentationSheet";
 import { preCreateCharacterActor, patchActorCreateDialog } from "./module/foundry/hooks/displayCharacterCreationDialog";
@@ -50,8 +56,14 @@ import { registerSocketHandlers, registerCombatTurnHook, registerPoolRefreshHook
 import { registerChatMessageHTMLHook } from "./module/foundry/hooks/chatMessageHTML";
 import { registerMedicalTokenDropHook } from "./module/services/medical/applyMedical";
 import { registerPurchaseTokenDropHook } from "./module/services/economy/purchaseTokenDropHook";
+import { registerGarageTokenDropHook } from "./module/services/vehicles/garageTokenDrop";
 import { registerPermanentEffectTokenIconFilter } from "./module/foundry/hooks/tokenEffectIcons";
+import { registerTokenResourceBars } from "./module/foundry/hooks/tokenResourceBars";
+import { registerTokenNameRefreshHook } from "./module/foundry/hooks/tokenActorName";
+import { registerTokenWeaponActions } from "./module/foundry/hooks/tokenWeaponActions";
 import { registerSellerMutationRelay } from "./module/services/economy/sellerMutationRelay";
+import { registerLootService } from "./module/services/loot/lootService";
+import { registerLootUI } from "./module/services/loot/lootUI";
 import { registerDebtRepaymentRelay } from "./module/services/economy/debtRepaymentRelay";
 import { registerWindowFocusDimHook } from "./module/foundry/hooks/windowFocusDim";
 import { registerSustainedSpellCleanupHook } from "./module/services/spells/sustainedSpells";
@@ -64,6 +76,7 @@ import { registerAugmentationEssenceHook } from "./module/foundry/augmentationEs
 import { applySheetColorSettings, registerSheetColorSettings } from "./module/services/settings/sheetColorSettings";
 import { registerDicePoolVisibilitySettings } from "./module/services/settings/dicePoolVisibilitySettings";
 import { applyRemSizeSetting, registerRemSizeSettings } from "./module/services/settings/remSizeSettings";
+import { applyTokenNameSizeSetting, registerTokenNameSizeSettings } from "./module/services/settings/tokenNameSizeSettings";
 import { applyWindowFocusBlurSetting, registerWindowFocusBlurSettings } from "./module/services/settings/windowFocusBlurSettings";
 import { registerHealthAnimationSettings } from "./module/services/settings/healthAnimationSettings";
 import { registerPerformanceSettingsMenu } from "./module/services/settings/performanceSettings";
@@ -71,16 +84,28 @@ import { applyFontSetting, registerFontSettings } from "./module/services/settin
 import { registerGuideKeybinding } from "./module/foundry/hooks/registerGuideKeybinding";
 import { showFirstLoginGuideTip } from "./module/foundry/hooks/firstLoginGuideTip";
 import { registerInitiativePlaceholderIconHook } from "./module/foundry/hooks/initiativePlaceholderIcon";
+import { registerCombatTrackerMenuHook } from "./module/foundry/hooks/combatTrackerMenu";
+import { registerCombatTurnBannerHook } from "./module/foundry/hooks/combatTurnBanner";
+import { registerCombatMovementHooks } from "./module/foundry/hooks/combatMovement";
+import { registerWeaponMacroAPI } from "./module/services/combat/procedures/weaponMacro";
 import {
    migrateActorSkillsToCatalog,
    registerSkillCatalogHooks,
 } from "./module/services/skills/skillCatalog";
 import { registerSkillCatalogDirectoryButton } from "./module/sheets/items/SkillCatalogApp";
+import { registerMatrixHostManagerDirectoryButton } from "./module/sheets/MatrixHostManagerApp";
+import { registerMatrixMapHooks } from "./module/services/matrix/matrixMapScene";
+import { registerMatrixLoginHook } from "./module/services/matrix/matrixPlayerAccess";
+import { detectMatrixTokenFolder, registerMatrixIconSettings } from "./module/services/matrix/matrixIcons";
+import { registerMatrixEditor } from "./module/services/matrix/matrixEditor";
+import { organizeMatrixHostItems } from "./module/services/matrix/matrixStorage";
+import { registerMagicDefenseHooks, registerMagicDefenseStatusEffects } from "./module/services/spells/magicDefenseManager";
 
 
 // Configure global aliases FIRST, before any model imports happen
 function configure(): void {
    CONFIG.SR3E = sr3e;
+   registerMagicDefenseStatusEffects();
 
    globalThis.localize = (key: string): string => game.i18n.localize(key);
 
@@ -133,8 +158,12 @@ async function registerHooks(): Promise<void> {
    console.log("SR3E | Registering system hooks");
    registerSkillCatalogHooks();
    registerSkillCatalogDirectoryButton();
+   registerMatrixHostManagerDirectoryButton();
+   registerMatrixMapHooks();
+   registerMatrixLoginHook();
 
    Hooks.once(hooks.init, async () => {
+      registerMatrixEditor();
       // Configure custom fonts - must be done before 'setup' hook
       CONFIG.fontDefinitions = CONFIG.fontDefinitions || {};
 
@@ -180,11 +209,13 @@ async function registerHooks(): Promise<void> {
       SR3Edie.Register();
       registerSheetColorSettings();
       registerRemSizeSettings();
+      registerTokenNameSizeSettings();
       registerDicePoolVisibilitySettings();
       registerWindowFocusBlurSettings();
       registerHealthAnimationSettings();
       registerPerformanceSettingsMenu();
       registerFontSettings();
+      registerMatrixIconSettings();
       registerGuideKeybinding();
 
       // Dynamic imports AFTER configure() has run
@@ -300,9 +331,33 @@ async function registerHooks(): Promise<void> {
          },
          {
             docClass: Item,
+            type: typekeys.matrixhost,
+            model: MatrixHostModel,
+            sheet: MatrixHostSheet,
+         },
+         {
+            docClass: Item,
             type: typekeys.adeptpower,
             model: AdeptPowerModel,
             sheet: AdeptPowerSheet,
+         },
+         {
+            docClass: Item,
+            type: typekeys.creaturepower,
+            model: CreaturePowerModel,
+            sheet: CreaturePowerSheet,
+         },
+         {
+            docClass: Item,
+            type: typekeys.metamagic,
+            model: MetamagicModel,
+            sheet: MetamagicSheet,
+         },
+         {
+            docClass: Item,
+            type: typekeys.metamagical_technique,
+            model: MetamagicModel,
+            sheet: CatalogMetamagicSheet,
          },
          {
             docClass: Item,
@@ -325,6 +380,24 @@ async function registerHooks(): Promise<void> {
 
    Hooks.once(hooks.ready, async () => {
       try {
+         await detectMatrixTokenFolder();
+      } catch (error) {
+         console.error("SR3E | Matrix token package detection failed", error);
+         ui.notifications.error(game.i18n.localize("sr3e.matrixHostManager.iconDetectionFailed"));
+      }
+      try {
+         await organizeMatrixHostItems();
+      } catch (error) {
+         console.error("SR3E | Could not organize Matrix host Items", error);
+         ui.notifications.error(game.i18n.localize("sr3e.matrixHostManager.folderOrganizationFailed"));
+      }
+      try {
+         registerWeaponMacroAPI();
+      } catch (error) {
+         console.error("SR3E | Could not register the weapon macro API", error);
+         ui.notifications.error("Weapon macro initialization failed. See the console for details.");
+      }
+      try {
          await migrateActorSkillsToCatalog();
       } catch (error) {
          console.error("SR3E | Could not migrate character skills to the global catalog", error);
@@ -332,11 +405,14 @@ async function registerHooks(): Promise<void> {
       }
       applySheetColorSettings();
       applyRemSizeSetting();
+      applyTokenNameSizeSetting();
       applyWindowFocusBlurSetting();
       applyFontSetting();
       getNewsService();
       registerSocketHandlers();
+      registerMagicDefenseHooks();
       registerSellerMutationRelay();
+      registerLootService();
       registerDebtRepaymentRelay();
       registerCombatTurnHook();
       registerPoolRefreshHook();
@@ -351,8 +427,16 @@ async function registerHooks(): Promise<void> {
    registerChatMessageHTMLHook();
    registerMedicalTokenDropHook();
    registerPurchaseTokenDropHook();
+   registerGarageTokenDropHook();
    registerPermanentEffectTokenIconFilter();
+   registerTokenResourceBars();
+   registerTokenNameRefreshHook();
+   registerTokenWeaponActions();
+   registerLootUI();
    registerInitiativePlaceholderIconHook();
+   registerCombatTrackerMenuHook();
+   registerCombatTurnBannerHook();
+   registerCombatMovementHooks();
 
    Hooks.on(hooks.preCreateActor, preCreateCharacterActor);
    registerDocumentTypeIconHooks();

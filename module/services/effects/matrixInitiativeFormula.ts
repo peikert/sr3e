@@ -1,5 +1,7 @@
 export type InitiativeFormula = { dice: number; base: number };
 
+import { improvedReflexesLevel } from "../combat/itemSpecialEffects";
+
 type StatField = { value?: number; mod?: number };
 
 type ActorLike = {
@@ -41,9 +43,10 @@ export function matrixInitiativeFormula(actor: ActorLike, deck: CyberdeckLike): 
 }
 
 export function standardInitiativeFormula(actor: ActorLike): InitiativeFormula {
+    const reflexes = improvedReflexesLevel({ items: [...(actor.items ?? [])] });
     return {
-        dice: Math.max(1, statTotal(actor.system?.attributes?.initiative)),
-        base: statTotal(actor.system?.attributes?.reaction),
+        dice: Math.max(1, statTotal(actor.system?.attributes?.initiative)) + reflexes,
+        base: statTotal(actor.system?.attributes?.reaction) + reflexes * 2,
     };
 }
 

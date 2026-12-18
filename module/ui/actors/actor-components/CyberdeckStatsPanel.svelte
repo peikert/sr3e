@@ -1,7 +1,7 @@
 <script lang="ts">
 import { onDestroy } from "svelte";
 import { localize } from "../../../services/utilities";
-import { computeDetectionFactor, numberValue } from "../../items/cyberdeckCalculations";
+import { deckDetectionFactor, numberValue } from "../../items/cyberdeckCalculations";
 
 const p = $props<{ deck: any }>();
 const cyberdeck = $derived(CONFIG.SR3E.CYBERDECK);
@@ -14,17 +14,20 @@ const cyberdeck = $derived(CONFIG.SR3E.CYBERDECK);
 let version = $state(0);
 
 function onDeckUpdate(item: any): void {
-    if (item.id !== p.deck.id) return;
+    if (item.id !== p.deck.id && !(item.type === "matrixprogram" && item.parent?.id === p.deck.parent?.id)) return;
     version += 1;
 }
 
-const updateHookId = Hooks.on("updateItem", onDeckUpdate);
-onDestroy(() => Hooks.off("updateItem", updateHookId));
+const hooks = ["createItem", "updateItem", "deleteItem"].map((name) => [name, Hooks.on(name, onDeckUpdate)] as const);
+onDestroy(() => hooks.forEach(([name, id]) => Hooks.off(name, id)));
 
 const system = $derived.by(() => { void version; return p.deck.system as Record<string, any>; });
 
 const mpcp = $derived(numberValue(system.mpcp));
-const detectionFactor = $derived(computeDetectionFactor(system.persona?.masking, system.sleazeRating, mpcp));
+const detectionFactor = $derived.by(() => {
+    void version;
+    return deckDetectionFactor(p.deck, p.deck.parent?.items ?? []);
+});
 </script>
 
 <div class="stat-grid two-column">

@@ -12,16 +12,60 @@ import Portability from "../common-components/Portability.svelte";
 import JournalViewer from "../common-components/JournalViewer.svelte";
 import GadgetViewer from "../common-components/GadgetViewer.svelte";
 import { baseNumber } from "../../models/common/modifiableNumber";
+import { FIREARM_MODE_KEYS, FIRE_MODE_ABBREVIATIONS } from "../../../lang/config/WeaponConfig";
 
 const p = $props<{ item: Item }>();
 const item = untrack(() => p.item);
 const system = item.system as Record<string, any>;
+const firearmModes = new Set<string>(FIREARM_MODE_KEYS);
+const fireModeAbbreviations = FIRE_MODE_ABBREVIATIONS;
 
 let name = $state(item.name as string);
+let selectedMode = $state((system.mode as string) ?? "");
+let fireModes = $state(resolveFireModes(system.fireModes, (system.mode as string) ?? ""));
 let skillOptions = $state<{ value: string; label: string }[]>([]);
+let modeOptions = $derived.by(() => {
+    const options = kvOptions(CONFIG.SR3E.WEAPON_MODES);
+    return fireModes.length
+        ? options.filter(option => !firearmModes.has(option.value) || fireModes.includes(option.value))
+        : options;
+});
 
 function kvOptions(map: Record<string, string>) {
     return Object.entries(map).map(([value, token]) => ({ value, label: localize(token) }));
+}
+
+function resolveFireModes(configuredModes: unknown, mode: string): string[] {
+    const configured = Array.isArray(configuredModes)
+        ? configuredModes.filter((value): value is string => typeof value === "string" && firearmModes.has(value))
+        : [];
+    if (configured.length) return [...configured];
+    return firearmModes.has(mode) ? [mode] : [];
+}
+
+async function updateWeaponMode(mode: string) {
+    selectedMode = mode;
+    const update: Record<string, unknown> = { "system.mode": mode };
+    if (firearmModes.has(mode) && fireModes.length === 0) {
+        fireModes = [mode];
+        update["system.fireModes"] = fireModes;
+    }
+    await item.update(update);
+}
+
+async function updateFireMode(mode: string, enabled: boolean) {
+    const nextModes = enabled
+        ? [...new Set([...fireModes, mode])]
+        : fireModes.filter(value => value !== mode);
+    if (!nextModes.length) return;
+
+    fireModes = nextModes;
+    const update: Record<string, unknown> = { "system.fireModes": nextModes };
+    if (!nextModes.includes(selectedMode)) {
+        selectedMode = nextModes[0];
+        update["system.mode"] = selectedMode;
+    }
+    await item.update(update);
 }
 
 function buildSkillOptions() {
@@ -118,7 +162,29 @@ onDestroy(() => {
     <ItemSheetComponent>
         <h3>{localize(CONFIG.SR3E.WEAPON.weaponStats)}</h3>
         <div class="stat-grid single-column">
-            <LabeledDropdown {item} key="mode"           label={localize(CONFIG.SR3E.WEAPON.mode)}           value={system.mode}            path="system" options={kvOptions(CONFIG.SR3E.WEAPON_MODES)} />
+            <LabeledDropdown {item} key="mode" label={localize(CONFIG.SR3E.WEAPON.mode)} value={selectedMode} options={modeOptions} onUpdate={updateWeaponMode} />
+            {#if firearmModes.has(selectedMode)}
+                <div class="stat-field-card available-fire-modes">
+                    <div class="stat-card-background"></div>
+                    <div class="title-container">
+                        <h4>{localize(CONFIG.SR3E.WEAPON.availableFireModes)}</h4>
+                    </div>
+                    <div class="fire-mode-options">
+                        {#each FIREARM_MODE_KEYS as fireMode}
+                            {@const checked = fireModes.includes(fireMode)}
+                            <label>
+                                <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    disabled={checked && fireModes.length === 1}
+                                    onchange={(event) => updateFireMode(fireMode, (event.currentTarget as HTMLInputElement).checked)}
+                                />
+                                {localize(CONFIG.SR3E.WEAPON_MODES[fireMode])} ({fireModeAbbreviations[fireMode]})
+                            </label>
+                        {/each}
+                    </div>
+                </div>
+            {/if}
             <LabeledDropdown {item} key="damageType"     label={localize(CONFIG.SR3E.WEAPON.damageType)}     value={system.damageType}      path="system" options={kvOptions(CONFIG.SR3E.DAMAGE_TYPES)} />
             <LabeledDropdown {item} key="ammunitionClass" label={localize(CONFIG.SR3E.WEAPON.ammunitionClass)} value={system.ammunitionClass} path="system" options={kvOptions(CONFIG.SR3E.AMMO_CLASSES)} />
             <LabeledDropdown {item} key="reloadMechanism" label={localize(CONFIG.SR3E.WEAPON.reloadMechanism)} value={system.reloadMechanism} path="system" options={kvOptions(CONFIG.SR3E.RELOAD_MECHANISMS)} />

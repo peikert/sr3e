@@ -8,15 +8,17 @@ import { handleContestReroll, handleContestBuy, handleContestDone, type ContestO
 import { handleDrainReroll, handleDrainBuy, handleDrainDone, type DrainOutcomeFlag } from "../../services/spells/drainRerollHandler";
 import { handleResistanceReroll, handleResistanceBuy, handleResistanceDone, type ResistanceOutcomeFlag } from "../../services/combat/orchestration/resistanceRerollHandler";
 import { requestMessageUpdate } from "../../services/combat/orchestration/messageRelay";
-import { getContest, isActorLockedForCurrentUser } from "../../services/combat/engine/contestCoordinator";
+import { getContest, isActorLockedForCurrentUser, withGMActorControl } from "../../services/combat/engine/contestCoordinator";
 import { handlePurchaseOfferResponse, handleSellerConsentResponse, type PurchaseOfferFlag } from "../../services/economy/purchaseOfferFlow";
 import { withDiePending } from "./diePendingState";
 import { wrapChatMessage } from "./wrapChatMessage";
+import { fulfillRollRequest, type RollRequestFlag } from "../../services/rolls/rollRequest";
 
 type ChatMessageLike = {
     flags?: { sr3e?: Record<string, unknown> };
     update?: (data: Record<string, unknown>) => Promise<unknown>;
     author?: { color?: unknown } | null;
+    whisper?: string[];
 };
 
 type HookRegistrar = {
@@ -42,9 +44,10 @@ function disableAllButtons(html: HTMLElement): void {
 // what actually prevents the action; this only prevents anyone else from
 // being tempted to click a no-op.
 function lockSubtreeForViewer(el: HTMLElement): void {
-    el.dataset.sr3eLocked = "true";
-    el.title = "Locked — controlled by someone else";
-    el.querySelectorAll<HTMLButtonElement>("button").forEach(b => { b.disabled = true; });
+    const isGM = typeof game !== "undefined" && Boolean((game.user as unknown as { isGM?: boolean } | undefined)?.isGM);
+    el.dataset.sr3eLocked = isGM ? "gm" : "true";
+    el.title = isGM ? "Ctrl-click to act for this character" : "Locked — controlled by someone else";
+    if (!isGM) el.querySelectorAll<HTMLButtonElement>("button").forEach(b => { b.disabled = true; });
 }
 
 // Every client renders this message independently, but all read the same
@@ -56,6 +59,24 @@ function applySenderShadowColor(message: ChatMessageLike, html: HTMLElement): vo
 
     const chatMessageEl = html.closest<HTMLElement>(".chat-message") ?? html;
     chatMessageEl.style.setProperty("--sender-shadow-color", String(color));
+}
+
+function markGmOnlyMessage(message: ChatMessageLike, html: HTMLElement): void {
+    const recipients = message.whisper ?? [];
+    if (recipients.length === 0) return;
+    const users = (globalThis as { game?: { users?: { get(id: string): { isGM?: boolean } | undefined } } }).game?.users;
+    if (!users || !recipients.every((id) => users.get(id)?.isGM)) return;
+
+    const chatMessageEl = html.closest<HTMLElement>(".chat-message") ?? html;
+    chatMessageEl.classList.add("sr3e-gm-only");
+    const header = chatMessageEl.querySelector<HTMLElement>(".message-header");
+    if (!header || header.querySelector(".sr3e-gm-only-badge")) return;
+
+    const badge = document.createElement("span");
+    badge.className = "sr3e-gm-only-badge";
+    badge.textContent = "Nur GM";
+    badge.title = "Diese Nachricht ist nur für den GM sichtbar";
+    header.appendChild(badge);
 }
 
 function lockForCurrentViewerIfNeeded(message: ChatMessageLike, html: HTMLElement): void {
@@ -127,6 +148,19 @@ function getLiveMessage(messageId: string): ChatMessageLike | undefined {
         .game?.messages?.get(messageId);
 }
 
+function runChatActionForActors(event: Event, actorIds: Array<string | null | undefined>, action: () => unknown): boolean {
+    const lockedActorIds = actorIds.filter((id): id is string => Boolean(id) && isActorLockedForCurrentUser(id));
+    if (lockedActorIds.length === 0) {
+        action();
+        return true;
+    }
+
+    const isGM = typeof game !== "undefined" && Boolean((game.user as unknown as { isGM?: boolean } | undefined)?.isGM);
+    if (!isGM || !(event as MouseEvent).ctrlKey) return false;
+    void withGMActorControl(lockedActorIds, action);
+    return true;
+}
+
 // All interactive wiring below uses document-level click delegation, reading
 // the message's CURRENT flags fresh at click time via game.messages.get()
 // instead of attaching per-element listeners bound to render-time closures.
@@ -143,11 +177,14 @@ function registerResponderDelegation(): void {
         if (!button) return;
         const prompt = button.closest<HTMLElement>("[data-contest-id]");
         if (!prompt) return;
-        if (!consumeCard(prompt)) return;
-        persistConsumedToMessage(prompt);
         const contestId = prompt.dataset.contestId ?? "";
-        const key = button.dataset.responder ?? null;
-        if (contestId) handleDefenderChoice(contestId, key);
+        const targetActorId = contestId ? (getContest(contestId)?.target as unknown as { id?: string } | undefined)?.id : undefined;
+        if (!runChatActionForActors(event, [targetActorId], () => {
+            if (!consumeCard(prompt)) return;
+            persistConsumedToMessage(prompt);
+            const key = button.dataset.responder ?? null;
+            if (contestId) handleDefenderChoice(contestId, key);
+        })) return;
     });
 }
 
@@ -184,14 +221,13 @@ function registerResistanceButtonDelegation(): void {
         const btn = (event.target as HTMLElement).closest<HTMLElement>(".sr3e-resist-damage-button");
         if (!btn) return;
         const card = btn.closest<HTMLElement>(".sr3e-resistance-prompt") ?? btn;
-        if (!consumeCard(card)) return;
-
         const messageId = card.closest<HTMLElement>(".chat-message")?.dataset?.messageId;
         if (!messageId) return;
-        requestMessageUpdate(messageId, { "flags.sr3e.consumed": true });
-
         const resistance = getLiveMessage(messageId)?.flags?.sr3e?.damageResistance as ResistanceCtx | undefined;
-        if (resistance) handleResistanceClick(resistance);
+        if (!resistance) return;
+        runChatActionForActors(event, [resistance.defenderActorId], () => {
+            handleResistanceClick({ ...resistance, messageId });
+        });
     });
 }
 
@@ -247,18 +283,18 @@ function registerDieClickDelegation(): void {
             const updatableMessage = message as { update: (d: Record<string, unknown>) => Promise<unknown> };
 
             if (isBuy) {
-                withDiePending(group, () => handleKarmaBuySuccess(updatableMessage, reroll));
+                runChatActionForActors(event, [reroll.actorId], () => withDiePending(group, () => handleKarmaBuySuccess(updatableMessage, reroll)));
                 return;
             }
 
             if (reroll.pipeline === "simple") {
                 const selectedIndices = Array.from(group?.querySelectorAll<HTMLElement>(".sr3e-die[data-selected]") ?? [])
                     .map(el => Number(el.dataset.dieIndex));
-                withDiePending(group, () => handleKarmaPoolRerollSelected(updatableMessage, reroll, selectedIndices));
+                runChatActionForActors(event, [reroll.actorId], () => withDiePending(group, () => handleKarmaPoolRerollSelected(updatableMessage, reroll, selectedIndices)));
                 return;
             }
 
-            withDiePending(group, () => handleKarmaPoolReroll(updatableMessage, reroll));
+            runChatActionForActors(event, [reroll.actorId], () => withDiePending(group, () => handleKarmaPoolReroll(updatableMessage, reroll)));
             return;
         }
 
@@ -267,21 +303,24 @@ function registerDieClickDelegation(): void {
             const sideEl = die.closest<HTMLElement>("[data-side]");
             const side = sideEl?.dataset.side as ContestSide | undefined;
             if (!side || contestOutcome[side].done) return;
-            withDiePending(sideEl, () => isBuy ? handleContestBuy(messageId, contestOutcome, side) : handleContestReroll(messageId, contestOutcome, side));
+            runChatActionForActors(event, [contestOutcome[side].actorId], () =>
+                withDiePending(sideEl, () => isBuy ? handleContestBuy(messageId, contestOutcome, side) : handleContestReroll(messageId, contestOutcome, side)));
             return;
         }
 
         const drainOutcome = sr3eFlags.drainOutcome as DrainOutcomeFlag | undefined;
         if (drainOutcome) {
             const group = msgEl?.querySelector<HTMLElement>(".sr3e-roll-dice") ?? msgEl;
-            withDiePending(group, () => isBuy ? handleDrainBuy(messageId, drainOutcome) : handleDrainReroll(messageId, drainOutcome));
+            runChatActionForActors(event, [drainOutcome.actorId], () =>
+                withDiePending(group, () => isBuy ? handleDrainBuy(messageId, drainOutcome) : handleDrainReroll(messageId, drainOutcome)));
             return;
         }
 
         const resistanceOutcome = sr3eFlags.resistanceOutcome as ResistanceOutcomeFlag | undefined;
         if (resistanceOutcome) {
             const group = msgEl?.querySelector<HTMLElement>(".sr3e-roll-dice") ?? msgEl;
-            withDiePending(group, () => isBuy ? handleResistanceBuy(messageId, resistanceOutcome) : handleResistanceReroll(messageId, resistanceOutcome));
+            runChatActionForActors(event, [resistanceOutcome.actorId], () =>
+                withDiePending(group, () => isBuy ? handleResistanceBuy(messageId, resistanceOutcome) : handleResistanceReroll(messageId, resistanceOutcome)));
         }
     });
 }
@@ -302,7 +341,8 @@ function registerContestDoneDelegation(): void {
         const side = sideEl?.dataset.side as ContestSide | undefined;
         if (!side) return;
 
-        withDiePending(sideEl, () => handleContestDone(messageId, contestOutcome, side));
+        runChatActionForActors(event, [contestOutcome[side].actorId], () =>
+            withDiePending(sideEl, () => handleContestDone(messageId, contestOutcome, side)));
     });
 }
 
@@ -316,10 +356,12 @@ function registerDrainDoneDelegation(): void {
 
         const drainOutcome = getLiveMessage(messageId)?.flags?.sr3e?.drainOutcome as DrainOutcomeFlag | undefined;
         if (!drainOutcome) return;
-        if (!msgEl || !consumeCard(msgEl)) return;
-
-        persistConsumedToMessage(msgEl);
-        void handleDrainDone(drainOutcome);
+        if (!msgEl) return;
+        runChatActionForActors(event, [drainOutcome.actorId], () => {
+            if (!consumeCard(msgEl)) return;
+            persistConsumedToMessage(msgEl);
+            return handleDrainDone(drainOutcome);
+        });
     });
 }
 
@@ -333,10 +375,23 @@ function registerResistanceDoneDelegation(): void {
 
         const resistanceOutcome = getLiveMessage(messageId)?.flags?.sr3e?.resistanceOutcome as ResistanceOutcomeFlag | undefined;
         if (!resistanceOutcome) return;
-        if (!msgEl || !consumeCard(msgEl)) return;
+        if (!msgEl) return;
+        runChatActionForActors(event, [resistanceOutcome.actorId], () => {
+            if (!consumeCard(msgEl)) return;
+            persistConsumedToMessage(msgEl);
+            return handleResistanceDone(resistanceOutcome);
+        });
+    });
+}
 
-        persistConsumedToMessage(msgEl);
-        void handleResistanceDone(resistanceOutcome);
+function registerRollRequestDelegation(): void {
+    document.addEventListener("click", (event) => {
+        const btn = (event.target as HTMLElement).closest<HTMLElement>("[data-roll-request]");
+        if (!btn) return;
+        const messageId = btn.closest<HTMLElement>(".chat-message")?.dataset?.messageId;
+        if (!messageId) return;
+        const request = getLiveMessage(messageId)?.flags?.sr3e?.rollRequest as RollRequestFlag | undefined;
+        if (request) fulfillRollRequest(request);
     });
 }
 
@@ -349,6 +404,7 @@ export function handleChatMessageHTML(message: ChatMessageLike, html: HTMLElemen
     }
 
     applySenderShadowColor(message, html);
+    markGmOnlyMessage(message, html);
     lockForCurrentViewerIfNeeded(message, html);
 }
 
@@ -362,4 +418,5 @@ export function registerChatMessageHTMLHook(registrar: HookRegistrar = Hooks): v
     registerDrainDoneDelegation();
     registerContestDoneDelegation();
     registerResistanceDoneDelegation();
+    registerRollRequestDelegation();
 }

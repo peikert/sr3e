@@ -1,4 +1,4 @@
-import { beginAttack, onFirearmAttackResolved } from "./firearmFamily";
+import { beginAttack, onFirearmAttackResolved, planFire } from "./firearmFamily";
 import { resolveLinkedSkill } from "./resolveLinkedSkill";
 import { recoilModifier } from "../recoilTracker";
 import { rangeModifier, resolveRange } from "../rangeService";
@@ -95,14 +95,7 @@ export function buildVehicleWeaponAttack(
             };
         },
         commitFn: async () => {
-            await onFirearmAttackResolved(vehicle as never, weapon as never, {
-                mode: ws.mode ?? "semiauto",
-                roundsFired: declaredRounds,
-                attackerTNMod: 0,
-                powerDelta: 0,
-                levelDelta: 0,
-                notes: [],
-            }, ammoActors as never);
+            await onFirearmAttackResolved(vehicle as never, weapon as never, planFire(vehicle.id, weapon, { declaredRounds, ammoAvailable }), ammoActors as never);
         },
     };
 }

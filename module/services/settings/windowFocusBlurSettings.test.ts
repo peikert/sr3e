@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import {
     DEFAULT_WINDOW_FOCUS_BLUR_PX,
     DEFAULT_WINDOW_FOCUS_DESATURATION,
+    DEFAULT_WINDOW_FOCUS_OPACITY,
     DEFAULT_WINDOW_FOCUS_OPACITY_PERCENT,
+    DEFAULT_WINDOW_FOCUS_SHRINK,
     DEFAULT_WINDOW_FOCUS_SHRINK_PERCENT,
     FULL_WINDOW_FOCUS_OPACITY,
     FULL_WINDOW_FOCUS_SCALE,
@@ -23,7 +25,14 @@ import {
 } from "./windowFocusBlurRuntime";
 
 describe("windowFocusBlurSettings", () => {
-    it("defaults invalid values to 2px", () => {
+    it("uses the requested standard defaults", () => {
+        expect(DEFAULT_WINDOW_FOCUS_BLUR_PX).toBe(0);
+        expect(DEFAULT_WINDOW_FOCUS_DESATURATION).toBe(false);
+        expect(DEFAULT_WINDOW_FOCUS_SHRINK).toBe(false);
+        expect(DEFAULT_WINDOW_FOCUS_OPACITY).toBe(false);
+    });
+
+    it("defaults invalid blur values to 0px", () => {
         expect(normalizeWindowFocusBlur(undefined)).toBe(DEFAULT_WINDOW_FOCUS_BLUR_PX);
         expect(normalizeWindowFocusBlur("bad")).toBe(DEFAULT_WINDOW_FOCUS_BLUR_PX);
     });
@@ -65,10 +74,10 @@ describe("windowFocusBlurSettings", () => {
     });
 
     it("applies desaturation through a css variable", () => {
-        applyWindowFocusDesaturation(DEFAULT_WINDOW_FOCUS_DESATURATION);
+        applyWindowFocusDesaturation(true);
         expect(document.documentElement.style.getPropertyValue("--sr3e-window-focus-saturation")).toBe("0.2");
 
-        applyWindowFocusDesaturation(false);
+        applyWindowFocusDesaturation(DEFAULT_WINDOW_FOCUS_DESATURATION);
         expect(document.documentElement.style.getPropertyValue("--sr3e-window-focus-saturation")).toBe("1");
     });
 

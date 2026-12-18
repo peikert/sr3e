@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { floatingMenu } from "../../common-components/floatingMenu";
+
 	type Option = {
 		key: string;
 		label: string;
@@ -25,13 +27,34 @@
 		const value = Number(input.value);
 		if (Number.isFinite(value)) onValueChange?.(key, Math.max(0, Math.floor(value)));
 	}
+	let open = $state(false);
+	let anchor: HTMLElement | undefined = $state();
+	let panel: HTMLElement | undefined = $state();
+
+	function onWindowPointerDown(event: Event): void {
+		if (!open) return;
+		const target = event.target as Node;
+		if (anchor?.contains(target) || panel?.contains(target)) return;
+		open = false;
+	}
 </script>
 
-<details class="section-selection-menu">
-	<summary aria-label={label} title={label}>
+<svelte:window onpointerdown={onWindowPointerDown} onkeydown={(e) => { if (e.key === "Escape") open = false; }} />
+
+<div class="section-selection-menu">
+	<button
+		type="button"
+		class="section-selection-menu__toggle"
+		bind:this={anchor}
+		aria-label={label}
+		aria-expanded={open}
+		title={label}
+		onclick={() => (open = !open)}
+	>
 		<i class="fa-solid fa-sliders" aria-hidden="true"></i>
-	</summary>
-	<div class="section-selection-menu__panel" role="group" aria-label={label}>
+	</button>
+	{#if open}
+	<div class="section-selection-menu__panel" role="group" aria-label={label} bind:this={panel} use:floatingMenu={{ anchor }}>
 		{#if hint}<p class="section-selection-menu__hint">{hint}</p>{/if}
 		{#each options as option (option.key)}
 			<div class="section-selection-menu__option">
@@ -59,7 +82,8 @@
 			</div>
 		{/each}
 	</div>
-</details>
+	{/if}
+</div>
 
 <style>
 	.section-selection-menu {
@@ -67,26 +91,20 @@
 		font-size: 0.9rem;
 	}
 
-	summary {
+	.section-selection-menu__toggle {
 		display: grid;
 		place-items: center;
 		width: 1.8rem;
 		height: 1.8rem;
+		padding: 0;
 		border: 1px solid currentColor;
 		border-radius: 0.25rem;
+		background: transparent;
+		color: inherit;
 		cursor: pointer;
-		list-style: none;
-	}
-
-	summary::-webkit-details-marker {
-		display: none;
 	}
 
 	.section-selection-menu__panel {
-		position: absolute;
-		z-index: 20;
-		top: calc(100% + 0.25rem);
-		right: 0;
 		display: grid;
 		gap: 0.2rem;
 		min-width: 13rem;
@@ -95,7 +113,7 @@
 		padding: 0.5rem;
 		border: 1px solid var(--color-border, #777);
 		border-radius: 0.25rem;
-		background: var(--color-cool-5, #222);
+		background: rgba(0, 0, 0, 0.8);
 		box-shadow: 0 0.25rem 0.75rem #0008;
 	}
 

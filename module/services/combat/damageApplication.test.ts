@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { applyDamageBoxes, applyDamageBoxesFromBaseline, captureHealthBaseline } from "./damageApplication";
+import {
+    applyDamageBoxes,
+    applyDamageBoxesFromBaseline,
+    captureHealthBaseline,
+    computeDamageDistributionFromBaseline,
+} from "./damageApplication";
 
 let nextKey = 0;
 function actorKey(): string { return `test-actor-${nextKey++}`; }
@@ -62,6 +67,24 @@ describe("applyDamageBoxesFromBaseline (idempotent recompute)", () => {
             "system.health.stun.value": 3,
             "system.health.physical.value": 0,
             "system.health.overflow.value": 0,
+        });
+    });
+
+    describe("computeDamageDistributionFromBaseline", () => {
+        it("applies physical damage converted to stun in one baseline-relative update", () => {
+            expect(computeDamageDistributionFromBaseline({ stun: 0, physical: 0, overflow: 0 }, 1, 2)).toEqual({
+                "system.health.stun.value": 1,
+                "system.health.physical.value": 2,
+                "system.health.overflow.value": 0,
+            });
+        });
+
+        it("cascades stun overflow before adding physical damage", () => {
+            expect(computeDamageDistributionFromBaseline({ stun: 9, physical: 2, overflow: 1 }, 2, 3)).toEqual({
+                "system.health.stun.value": 10,
+                "system.health.physical.value": 6,
+                "system.health.overflow.value": 1,
+            });
         });
     });
 

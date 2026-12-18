@@ -1,6 +1,14 @@
 import SkillSpecializationModel from "./item-components/SkillSpecialization";
+import { prepareLanguageReadWrite } from "../../services/skills/languageReadWrite";
 
 export default class SkillModel extends foundry.abstract.TypeDataModel<SkillSchema, BaseItem> {
+  prepareDerivedData(this: foundry.abstract.TypeDataModel.PrepareDerivedDataThis<SkillModel>): void {
+    super.prepareDerivedData();
+    if (this.skillType === "language") {
+      prepareLanguageReadWrite(this.languageSkill.value, this.languageSkill.readwrite);
+    }
+  }
+
   static defineSchema(): SkillSchema {
     const specializations = () =>
       new ArrayField(new EmbeddedDataField(SkillSpecializationModel), {
@@ -64,6 +72,18 @@ export default class SkillModel extends foundry.abstract.TypeDataModel<SkillSche
             initial: 0,
             integer: true,
           }),
+          purchasedValue: new NumberField({
+            required: true,
+            nullable: true,
+            initial: null,
+            integer: true,
+            min: 0,
+          }),
+          creationPurchases: new ArrayField(new SchemaField({
+            previous: new NumberField({ required: true, initial: 0, integer: true, min: 0 }),
+            rating: new NumberField({ required: true, initial: 0, integer: true, min: 0 }),
+            cost: new NumberField({ required: true, initial: 0, integer: true, min: 0 }),
+          }), { initial: [] }),
         }),
         journalId: new StringField({
           required: true,
@@ -95,6 +115,8 @@ type LanguageSkillSchema = {
   specializations: SkillSpecializationsField;
   readwrite: SchemaField<{
     value: NumberField;
+    purchasedValue: NumberField;
+    creationPurchases: ArrayField<SchemaField<{ previous: NumberField; rating: NumberField; cost: NumberField }>>;
   }>;
   journalId: StringField;
 };

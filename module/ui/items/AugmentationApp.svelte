@@ -10,6 +10,7 @@ import Portability from "../common-components/Portability.svelte";
 import ActiveEffectsViewer from "../common-components/ActiveEffectsViewer.svelte";
 import LabeledDropdown from "./LabeledDropdown.svelte";
 import LabeledNumberInput from "./LabeledNumberInput.svelte";
+import SpecialEffectsEditor from "./SpecialEffectsEditor.svelte";
 import { augmentationCategoryIcon, isDefaultAugmentationIcon } from "../../services/augmentations/augmentationIcons";
 
 type TnModifier = { targetKind: "skill" | "attribute"; targetId: string; modifier: number };
@@ -70,6 +71,8 @@ function removeTnModifier(index: number) {
 </script>
 
 <ItemSheetWrapper csslayout="triple">
+    <SpecialEffectsEditor item={item} label={localize(CONFIG.SR3E.ITEM_EFFECTS.specialEffects)} />
+
     <ItemSheetComponent>
         <Image entity={item} src={imageSrc} />
         <div class="large-input-wrapper">

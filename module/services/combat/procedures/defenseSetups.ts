@@ -1,10 +1,12 @@
 import { getContest, submitContestResponse } from "../engine/contestCoordinator";
 import type { ProcedureSetup } from "./simpleSetups";
 import type { RollSnapshot, ContestExport } from "../engine/types";
+import { readMagicDefense } from "../../spells/magicDefenseAccess";
+import { shieldingEffect } from "../../spells/magicDefense";
 
 type AttributeMap = Record<string, { value?: number; total?: number }>;
 type ActorSystem = { attributes?: AttributeMap };
-type Defender = { system: Record<string, unknown> };
+type Defender = { system: Record<string, unknown>; id?: string };
 
 // SR3E p.113: +1 TN per 3 rounds fired from burst or full-auto fire.
 function dodgeTNMod(exportCtx: ContestExport | undefined): number {
@@ -12,7 +14,7 @@ function dodgeTNMod(exportCtx: ContestExport | undefined): number {
     return Math.floor(rounds / 3);
 }
 
-export function buildDodgeSetup(defender: Defender, contestId: string): ProcedureSetup {
+export function buildDodgeSetup(_defender: Defender, contestId: string): ProcedureSetup {
     const record = getContest(contestId);
     const tnMod = dodgeTNMod(record?.exportCtx);
     const targetNumber = 4 + tnMod;
@@ -104,6 +106,23 @@ export function buildSpellResistanceSetup(defender: Defender, contestId: string)
     const attr = attrs[hint.key];
     const dice = Math.max(1, attr?.total ?? attr?.value ?? 1);
     const force = Number(record?.exportCtx.next.args.force ?? 4);
+    const targetToken = typeof canvas !== "undefined" && record?.tokenRef.tokenId
+        ? (canvas.scene?.tokens as any)?.get?.(record.tokenRef.tokenId)
+        : null;
+    const tokenUuid = String(targetToken?.uuid ?? (record?.tokenRef.sceneId && record.tokenRef.tokenId
+        ? `Scene.${record.tokenRef.sceneId}.Token.${record.tokenRef.tokenId}`
+        : ""));
+    let protectionDice = 0;
+    for (const actor of typeof game !== "undefined" ? (game.actors ?? []) : []) {
+        const state = readMagicDefense(actor as never);
+        if (state.spellDefense?.tokenUuids.includes(tokenUuid) && typeof ui !== "undefined") {
+            ui.notifications.warn("Spruchabwehr muss vor der Widerstandsprobe manuell abgewickelt werden.");
+        }
+        const shielding = shieldingEffect(state, tokenUuid, Number((actor as any).system?.attributes?.initiationGrade?.total ?? (actor as any).system?.attributes?.initiationGrade?.value ?? 0));
+        if (shielding.resistanceDice > 0) {
+            protectionDice += shielding.resistanceDice;
+        }
+    }
     const targetNumber = Math.max(2, force + (hint.tnMod ?? 0));
     const modifiers = hint.tnMod
         ? [{ id: "spell-resistance", name: hint.tnLabel, value: hint.tnMod }]
@@ -112,7 +131,7 @@ export function buildSpellResistanceSetup(defender: Defender, contestId: string)
     return {
         kind: "spell-resistance",
         title: `Resist ${record?.exportCtx.weaponName ?? "Spell"}`,
-        rollState: { dice, poolDice: 0, karmaDice: 0, targetNumber, modifiers },
+        rollState: { dice: dice + protectionDice, poolDice: 0, karmaDice: 0, targetNumber, modifiers },
         lockPriority: "advanced",
         selfPublish: false,
         defenseHint: null,

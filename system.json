@@ -43,11 +43,16 @@
       "vehiclecontrolrig": {},
       "cyberdeck": {},
       "matrixprogram": {},
+      "matrixhost": {},
       "adeptpower": {},
+      "creaturepower": {},
+      "metamagic": {},
+      "metamagical_technique": {},
       "augmentation": {}
     }
   },
   "styles": [
+    "build/themes/bundle.css",
     "build/themes/chummer-light.css",
     "build/themes/chummer-dark.css"
   ],
@@ -64,6 +69,6 @@
     }
   ],
   "socket": true,
-  "primaryTokenAttribute": "wounds",
+  "primaryTokenAttribute": "karma.karmaPoolBar",
   "initiative": "1D6 + @reaction"
 }

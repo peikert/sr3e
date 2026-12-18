@@ -1,7 +1,14 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { buildSpellDrainSetup } from "./spellDrain";
 
-function actor(overrides: Record<string, any> = {}) {
+function actor(overrides: Record<string, any> = {}): {
+    id: string;
+    name: string;
+    system: Record<string, any>;
+    items: { contents: Array<{ id?: string; name?: string; type: string; system: Record<string, any> }> };
+    update: (data: Record<string, unknown>) => Promise<unknown>;
+    getFlag: (scope: string, key: string) => unknown;
+} {
     return {
         id: "a1",
         name: "Mage",
@@ -19,14 +26,14 @@ function actor(overrides: Record<string, any> = {}) {
                 { id: "sorcery", name: "Sorcery", type: "skill", system: { skillType: "active", activeSkill: { value: 4 } } },
             ],
         },
-        update: vi.fn().mockResolvedValue(undefined),
-        getFlag: vi.fn((_scope: string, key: string) => key === "sustainedSpells" ? (overrides.sustainedSpells ?? []) : undefined),
+        update: vi.fn<(data: Record<string, unknown>) => Promise<unknown>>().mockResolvedValue(undefined),
+        getFlag: vi.fn((_scope: string, key: string): unknown => key === "sustainedSpells" ? (overrides.sustainedSpells ?? []) : undefined),
         ...overrides,
     };
 }
 
-function roll(results: number[]) {
-    return { terms: [{ results: results.map(result => ({ result, active: true })) }], options: {}, meta: { flavor: "", procedureKind: "" } };
+function roll(results: number[], targetNumber?: number) {
+    return { terms: [{ results: results.map(result => ({ result, active: true })) }], options: { targetNumber }, meta: { flavor: "", procedureKind: "" } };
 }
 
 function mock2d6(total: number) {
@@ -56,7 +63,8 @@ describe("buildSpellDrainSetup", () => {
     it("uses Willpower dice and half Force plus modifier TN", () => {
         const setup = buildSpellDrainSetup(actor(), { name: "Manabolt", force: 5, damageLevel: "s", drain: { powerModifier: 1 } });
         expect(setup.rollState.dice).toBe(5);
-        expect(setup.rollState.targetNumber).toBe(3);
+        expect(setup.rollState.targetNumber).toBe(2);
+        expect(setup.rollState.modifiers.find(modifier => modifier.id === "drain-power")?.value).toBe(1);
     });
 
     it("adds +2 Drain Power per spell already sustained by the caster", () => {
@@ -66,12 +74,42 @@ describe("buildSpellDrainSetup", () => {
             ],
         });
         const setup = buildSpellDrainSetup(a, { name: "Manabolt", force: 5, damageLevel: "s" });
-        expect(setup.rollState.targetNumber).toBe(4);
+        expect(setup.rollState.targetNumber).toBe(2);
+        expect(setup.rollState.modifiers.find(modifier => modifier.id === "sustaining-drain")?.value).toBe(2);
     });
 
     it("caps Spell Pool by Sorcery value", () => {
         const setup = buildSpellDrainSetup(actor(), { name: "Manabolt", force: 5, damageLevel: "s" });
-        expect(setup.rollState.modifiers[0].poolCap).toBe(4);
+        expect(setup.rollState.modifiers[0]?.poolCap).toBe(4);
+    });
+
+    it("caps Spell Pool by Hexerei value in German", () => {
+        const a = actor();
+        a.items.contents = [
+            { id: "hexerei", name: "Hexerei", type: "skill", system: { skillType: "active", activeSkill: { value: 3 } } },
+        ];
+        const setup = buildSpellDrainSetup(a, { name: "Manabolt", force: 5, damageLevel: "s" });
+        expect(setup.rollState.modifiers[0]?.poolCap).toBe(3);
+    });
+
+    it("caps Spell Pool by the Hexerei spellcasting specialization", () => {
+        const a = actor();
+        a.items.contents = [
+            {
+                id: "hexerei",
+                name: "Hexerei",
+                type: "skill",
+                system: {
+                    skillType: "active",
+                    activeSkill: {
+                        value: 4,
+                        specializations: [{ name: "Spruchzauberei", value: 6 }],
+                    },
+                },
+            },
+        ];
+        const setup = buildSpellDrainSetup(a, { name: "Manabolt", force: 5, damageLevel: "s" });
+        expect(setup.rollState.modifiers[0]?.poolCap).toBe(6);
     });
 
     // Health is deliberately NOT applied at roll time — only once the player
@@ -146,6 +184,18 @@ describe("buildSpellDrainSetup", () => {
                 results: [{ result: 3 }, { result: 6 }],
                 rerollCount: 0,
             }) } },
+        }));
+    });
+
+    it("uses the composer's final target number for drain resolution", async () => {
+        const create = mockChatMessage();
+        const a = actor();
+        const setup = buildSpellDrainSetup(a, { name: "Manabolt", force: 5, damageLevel: "s" });
+
+        await setup.commitFn(roll([2, 4], 7), a);
+
+        expect(create).toHaveBeenCalledWith(expect.objectContaining({
+            flags: { sr3e: { drainOutcome: expect.objectContaining({ tn: 7 }) } },
         }));
     });
 

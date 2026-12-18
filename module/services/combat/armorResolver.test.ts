@@ -12,7 +12,7 @@ const basePacket = (): DamagePacket => ({
 
 const defender = (pieces: Array<{ ballistic?: number; impact?: number }>) => ({
     items: {
-        contents: pieces.map(armor => ({ system: { equipped: true, armor } })),
+        contents: pieces.map(armor => ({ type: "wearable", flags: { sr3e: { isEquipped: true } }, system: armor })),
     },
 });
 

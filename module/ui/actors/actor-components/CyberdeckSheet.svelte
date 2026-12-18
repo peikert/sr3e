@@ -6,6 +6,7 @@ import PackeryGrid from "../../common-components/PackeryGrid.svelte";
 import SheetCard from "../../common-components/SheetCard.svelte";
 import CyberdeckStatsPanel from "./CyberdeckStatsPanel.svelte";
 import CyberdeckRollPanel from "./CyberdeckRollPanel.svelte";
+import { CyberdeckConsoleApp } from "../../../sheets/CyberdeckConsoleApp";
 
 const p = $props<{ actor: any; deck: any; onUnjack: () => void }>();
 
@@ -45,6 +46,10 @@ async function onTrashClick(): Promise<void> {
         <SheetCard itemClass="matrix-packery-grid-item">
             <div class="matrix-sheet-header">
                 <button type="button" class="matrix-sheet-name" onclick={openSheet}>{deckName}</button>
+                <button type="button" class="sr3e-toolbar-button fa-solid fa-display"
+                    aria-label={localize("sr3e.deckConsole.open")}
+                    title={localize("sr3e.deckConsole.open")}
+                    onclick={() => CyberdeckConsoleApp.open(p.actor, p.deck)}></button>
                 <button
                     type="button"
                     class="sr3e-toolbar-button fa-solid fa-trash-can"

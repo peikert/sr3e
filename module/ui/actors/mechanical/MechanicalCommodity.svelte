@@ -17,7 +17,7 @@ const legalPermitOptions = $derived(kvOptions(CONFIG.SR3E.LEGAL_PERMITS));
 const legalPriorityOptions = $derived(kvOptions(CONFIG.SR3E.LEGAL_PRIORITIES));
 </script>
 
-<Foldout label={localize(CONFIG.SR3E.COMMODITY.commodity)}>
+<Foldout label={localize(CONFIG.SR3E.COMMODITY.commodity)} collapsible={false}>
     <div class="stat-grid two-column">
         <LabeledNumberInput key="days" label={localize(CONFIG.SR3E.COMMODITY.days)} value={p.commodity?.days ?? 0} onUpdate={(v) => p.update("system.commodity.days", v)} />
         <LabeledNumberInput key="cost" label={localize(CONFIG.SR3E.COMMODITY.cost)} value={p.commodity?.cost ?? 0} onUpdate={(v) => p.update("system.commodity.cost", v)} />

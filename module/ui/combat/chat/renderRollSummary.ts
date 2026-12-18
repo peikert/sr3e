@@ -25,6 +25,7 @@ function actorLine(actor: { name: string }, meta: { flavor: string }): string {
 }
 
 function poolLine(opts: Record<string, unknown>): string {
+    if (opts.baseDice === undefined) return "";
     const base = Number(opts.baseDice ?? 0);
     const pool = Number(opts.poolDice ?? 0);
     const focus = Number(opts.focusDice ?? 0);
@@ -32,7 +33,8 @@ function poolLine(opts: Record<string, unknown>): string {
     const poolKey = opts.poolKey as string | undefined;
     const focusKey = opts.focusKey as string | undefined;
     const focusLabel = opts.focusLabel as string | undefined;
-    const parts = [`${base} base`];
+    const parts: string[] = [];
+    if (base > 0 || (pool + focus + karma) === 0) parts.push(`${base} base`);
     if (pool > 0) parts.push(`${pool} pool${poolKey ? ` (${poolKey})` : ""}`);
     if (focus > 0) parts.push(`${focus} focus${focusLabel || focusKey ? ` (${focusLabel ?? focusKey})` : ""}`);
     if (karma > 0) parts.push(`${karma} karma`);
@@ -128,6 +130,7 @@ export function renderAdvancedRollSummary(
     actor: { name: string },
     roll: SnapshotCore,
     results: DieEntry[],
+    hideActorLine = false,
 ): string {
     const tn = roll.options.targetNumber != null ? Number(roll.options.targetNumber) : null;
     const successes = tn !== null ? results.filter(r => r.bought || r.result >= tn).length : null;
@@ -151,7 +154,7 @@ export function renderAdvancedRollSummary(
             : "";
 
     return `<div class="sr3e-roll-summary">
-  ${actorLine(actor, roll.meta)}
+  ${hideActorLine ? "" : actorLine(actor, roll.meta)}
   <div class="sr3e-roll-tn">${tnLine(roll.options)}</div>
   ${spellLine(roll.options)}
   <div class="sr3e-roll-pool">${poolLine(roll.options)}</div>

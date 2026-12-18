@@ -3,7 +3,7 @@ import { localize } from "../../../services/utilities";
 import { vehicleConditionStage, vehicleConditionStageLabelKey, vehicleConditionRulesKey } from "../../../services/combat/vehicleConditionMonitor";
 import Foldout from "./Foldout.svelte";
 
-const p = $props<{ boxesFilled: number; onUpdate: (value: number) => void }>();
+const p = $props<{ boxesFilled: number; onUpdate: (value: number) => void; collapsible?: boolean }>();
 
 const boxes = $derived(Array.from({ length: 10 }, (_, i) => i < p.boxesFilled));
 const stage = $derived(vehicleConditionStage(p.boxesFilled));
@@ -16,7 +16,7 @@ function toggle(index: number, checked: boolean): void {
 }
 </script>
 
-<Foldout label={localize(localization?.condition)}>
+<Foldout label={localize(localization?.condition)} collapsible={p.collapsible ?? true}>
     <div class="vehicle-condition-monitor">
         <div class="condition-boxes">
             {#each boxes as checked, i}

@@ -8,7 +8,7 @@ const p = $props<{ system: Record<string, any>; update: (path: string, value: nu
 const isDrone = $derived(p.system.category === "drone");
 </script>
 
-<Foldout label={localize(CONFIG.SR3E.MECHANICAL.capacity)}>
+<Foldout label={localize(CONFIG.SR3E.MECHANICAL.capacity)} collapsible={false}>
     <div class="stat-grid two-column">
         <LabeledNumberInput key="cargo" label={localize(CONFIG.SR3E.MECHANICAL.cargo)} value={p.system.cargo?.value ?? 0} onUpdate={(v) => p.update("system.cargo.value", v)} />
         <LabeledNumberInput key="load" label={localize(CONFIG.SR3E.MECHANICAL.load)} value={p.system.load?.value ?? 0} onUpdate={(v) => p.update("system.load.value", v)} />

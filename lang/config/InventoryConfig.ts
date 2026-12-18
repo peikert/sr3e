@@ -1,6 +1,7 @@
 export const INVENTORY_KEYS = [
-  "inventory", "garage", "effects", "favourites", "equipped",
+  "inventory", "garage", "effects", "favourites", "equipped", "primaryweapon", "secondaryweapon",
   "garageempty", "garagewrongtype", "garagedrivingroll", "garageseated",
+  "garagealreadyonscene", "garageplacementfailed", "garagescenechanged",
   "garagejackedin", "garageactions", "garageriggeractions",
   "garagevehicleskill", "garagegunneryskill", "garagemaneuverscore", "garagemaneuver",
   "garageaccelerate", "garagebrake", "garagepositioning", "garageramming",
@@ -8,6 +9,11 @@ export const INVENTORY_KEYS = [
   "garagesensorenhancedgunnery", "garagenoriggeradaptation", "garageopposingmaneuverscore",
   "garageterrain", "garageterrainopen", "garageterrainnormal", "garageterrainrestricted", "garageterraintight",
   "totalweight",
+  "lootTitle", "lootProfile", "lootProfileError", "lootReload",
+  "lootGenerate", "lootReroll", "lootRemove", "lootAdd", "lootClose", "lootName",
+  "lootAmount", "lootWeapon", "lootChooseWeapon", "lootWeaponMissing", "lootCreditNote",
+  "lootEmpty", "lootInvalid", "lootDuplicate", "lootError",
+  "lootChooseItem", "lootChooseItemPlaceholder", "lootCustomItem", "lootAddPreview",
   "matrix", "matrixempty", "matrixopensheet",
   "augmentations",
 ] as const;

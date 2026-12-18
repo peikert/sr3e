@@ -4,8 +4,11 @@
    import TimeManager from "./game-master-screen/TimeManager.svelte";
    import PoolManager from "./game-master-screen/PoolManager.svelte";
    import EditModeManager from "./game-master-screen/EditModeManager.svelte";
+   import RollRequestManager from "./game-master-screen/RollRequestManager.svelte";
+   import NpcSceneManager from "./game-master-screen/NpcSceneManager.svelte";
+   import { localize } from "../../services/utilities";
 
-   let activeTab = $state<"karma" | "pools" | "edit">("karma");
+   let activeTab = $state<"karma" | "pools" | "edit" | "roll" | "npc">("karma");
 </script>
 
 <div class="game-master-screen">
@@ -30,6 +33,20 @@
                class:active={activeTab === "edit"}
                onclick={() => (activeTab = "edit")}
             ><span>Edit Mode</span></button>
+            <button
+               type="button"
+               class="skills-register-tab"
+               class:active={activeTab === "roll"}
+               onclick={() => (activeTab = "roll")}
+            ><span>{localize(CONFIG.SR3E.GMSCREEN.rollRequestTab)}</span></button>
+            {#if game.user?.isGM}
+               <button
+                  type="button"
+                  class="skills-register-tab"
+                  class:active={activeTab === "npc"}
+                  onclick={() => (activeTab = "npc")}
+               ><span>{localize("sr3e.npcScene.tab")}</span></button>
+            {/if}
          </div>
          <div class="skills-content">
             <div class="skills-content-inner">
@@ -37,6 +54,10 @@
                   <KarmaManager />
                {:else if activeTab === "pools"}
                   <PoolManager />
+               {:else if activeTab === "roll"}
+                  <RollRequestManager />
+               {:else if activeTab === "npc" && game.user?.isGM}
+                  <NpcSceneManager />
                {:else}
                   <EditModeManager />
                {/if}

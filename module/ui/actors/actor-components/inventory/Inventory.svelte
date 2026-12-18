@@ -5,8 +5,9 @@
    import { localize } from "../../../../services/utilities";
    import FilterToggle from "./FilterToggle.svelte";
    import InventoryCard from "./InventoryCard.svelte";
-   import FreeItemButton from "../FreeItemButton.svelte";
+   import RandomInventory from "./RandomInventory.svelte";
    import { inventoryModeFor, isWeightExempt, mountUsage, INVENTORY_PRIMARY_FLAG, INVENTORY_SECONDARY_FLAG } from "./inventoryMode";
+   import { inventoryItemWeight } from "../../../../services/gadgets/gadgetQuantity";
 
    const p = $props<{ actor: Actor; rowView?: boolean }>();
    const actor = untrack(() => p.actor);
@@ -72,21 +73,13 @@
    });
 
    const INVENTORY_TYPES = ["ammunition", "weapon", "wearable", "gadget", "vehiclecontrolrig", "medical", "focus"];
-   const FREE_ITEM_OPTIONS = [
-      { type: "weapon", label: "Weapon" },
-      { type: "ammunition", label: "Ammunition" },
-      { type: "wearable", label: "Armor / clothing" },
-      { type: "gadget", label: "Equipment" },
-      { type: "medical", label: "Medical item" },
-      { type: "focus", label: "Focus" },
-   ];
 
    const capacity = $derived(isVehicle ? $loadStore : $strengthStore * 5);
    const totalWeight = $derived(
       Math.round(allItems.reduce((sum, item) => {
          if (!isVehicle && !item.flags?.sr3e?.[INVENTORY_SECONDARY_FLAG.personal]) return sum;
          if (isWeightExempt(mode, item)) return sum;
-         return sum + (item.system?.portability?.weight ?? 0);
+         return sum + inventoryItemWeight(item);
       }, 0) * 100) / 100
    );
    const isOverencumbered = $derived(totalWeight > capacity);
@@ -145,9 +138,10 @@
    });
 </script>
 
+{#if !isVehicle}<RandomInventory {actor} />{/if}
+
 <div class="asset-category-container static-full-width">
    <div class="asset-masonry-background-layer"></div>
-   <FreeItemButton {actor} options={FREE_ITEM_OPTIONS} />
    {#if isVehicle}
       <FilterToggle
          bind:checked={isPrimary}

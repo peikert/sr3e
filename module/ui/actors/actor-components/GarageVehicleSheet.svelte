@@ -82,6 +82,7 @@ const maxSpeedValue = $derived.by(() => { void vehicleVersion; return vehicle?.s
 const speedRatingValue = $derived.by(() => { void vehicleVersion; return vehicle?.system?.speedRating?.value ?? 0; });
 const maneuverScoreValue = $derived.by(() => { void vehicleVersion; return vehicle?.system?.maneuverScore ?? 0; });
 const accelValue = $derived.by(() => { void vehicleVersion; return vehicle?.system?.accel?.value ?? 0; });
+const conditionValue = $derived.by(() => { void vehicleVersion; return vehicle?.system?.condition?.value ?? 0; });
 
 // SR3 p.132/142 Safe Braking Limit: decelerating more than 4x Acceleration
 // in one turn forces an immediate Crash Test. Not $state — it only needs
@@ -140,6 +141,10 @@ function openSheet() {
     (vehicle as any)?.sheet?.render(true);
 }
 
+function onDragStart(event: DragEvent) {
+    event.dataTransfer?.setData("text/plain", JSON.stringify({ type: "Actor", uuid: vehicleUuid, sr3eGarageVehicle: true }));
+}
+
 function updateVehicle(path: string, value: number) {
     vehicle?.update({ [path]: value });
 }
@@ -191,7 +196,8 @@ function onDrivingRoll() {
         <PackeryGrid gridPrefix="garage" itemSelector="garage-packery-grid-item">
             <SheetCard itemClass="garage-packery-grid-item">
                 <div class="garage-vehicle-header">
-                    <button type="button" class="garage-vehicle-name" onclick={openSheet}>{vehicle.name}</button>
+                    <button type="button" class="garage-vehicle-name" onclick={openSheet}
+                        draggable="true" ondragstart={onDragStart}>{vehicle.name}</button>
                     <LabeledBoolean
                         key="seated"
                         label={localize(CONFIG.SR3E.INVENTORY.garageseated)}
@@ -233,7 +239,7 @@ function onDrivingRoll() {
 
             <SheetCard itemClass="garage-packery-grid-item">
                 <VehicleConditionMonitor
-                    boxesFilled={vehicle.system.condition?.value ?? 0}
+                    boxesFilled={conditionValue}
                     onUpdate={(v) => updateVehicle("system.condition.value", v)}
                 />
             </SheetCard>

@@ -22,6 +22,11 @@ const LEGACY_TARGETS: Record<string, string> = {
 };
 
 const GADGET_TARGETS: Record<string, GadgetTargetDefinition> = {
+    general: {
+        itemType: "gadget",
+        label: () => localize(CONFIG.SR3E.GADGET_TYPES.general),
+        properties: () => [],
+    },
     weapon: {
         itemType: "weapon",
         label: () => localize(CONFIG.SR3E.ITEM_TYPES.weapon),

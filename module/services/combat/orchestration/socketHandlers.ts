@@ -57,7 +57,8 @@ export function registerPoolRefreshHook(): void {
     if (typeof Hooks === "undefined") return;
 
     Hooks.on("updateCombat", async (combat: unknown, changed: Record<string, unknown>) => {
-        if (!("round" in changed)) return;
+        const combatStarted = changed.started === true;
+        if (!combatStarted && !("round" in changed)) return;
         const cbt = combat as { combatants?: { contents?: Array<{ actor?: PoolRefreshActor }> } };
         const combatants = cbt.combatants?.contents ?? [];
         for (const combatant of combatants) {

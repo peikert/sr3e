@@ -20,6 +20,24 @@ The system follows a four-layer model: **Svelte UI → Service Layer → IStoreM
 
 GMs can open **Skill Catalog** from the Items directory to manage shared active, knowledge, and language skill definitions in a table. Definitions include the linked attribute, description, associated dice pool (for active skills), and suggested specializations. Character sheets can add skills from this catalog; ratings and learned specializations remain specific to each character. Existing character skills are linked to matching definitions automatically when a GM loads the world. Definitions with conflicting data are kept separate, and catalog entries already used by characters cannot be deleted.
 
+## Critters and spirits
+
+Create a Character using free creation, open **Details**, and choose Critter or Spirit in edit mode. Enter the species or spirit type, variant, awakening, astral nature, and current state independently; spirits also have a manual Force field. Reaction, Magic, initiative dice, and movement can be edited manually for these categories. Critter / Spirit Power items can be created on the sheet or added from world items and compendiums.
+
+These fields and power descriptions are informational: Force does not calculate attributes or powers, and astral states, summoning, services, and power effects are not automated. Awakening here does not replace the existing magician/adept setup. Changing an existing character's category does not remove its metatype or associated effects; use a free character to start from scratch. Wards are not represented as creatures.
+
+## Random NPC inventory
+
+GMs can open **Random inventory** in a character's inventory, choose a profile, and generate a preview. Items can also be added to the preview manually from the profile or as freely named simple gadgets. Edit names and credstick balances, reroll or remove individual entries, then add the results; generating again replaces the preview. Existing items are preserved and matching items are not added twice. Everyday objects use matching world or compendium gadgets when available, otherwise simple gadgets are created. Weapons require an existing catalog item; select one or remove the result. Credsticks are transaction items in **Rat's Race**, not automatically transferred money. Profiles come from the Obsidian archive's `NPC_Items` tables, imported by the `sr3-compendium` build; rebuild and redeploy that module after editing them.
+
+Gadgets added from the gear catalog start at quantity one. Change the quantity in the gear table or the embedded gadget sheet; the displayed price and carried weight reflect the whole stack. Changing quantity does not create a purchase or adjust money. Attaching a gadget consumes one from the stack, except for fetishes, which remain in the inventory.
+
+## Loot
+
+The GM can enable or disable looting for an individual scene token using the box icon in its token HUD. Players can click a visible enabled token to take or deposit inventory items. The GM can also create a loot chest from the Actors directory, fill its character inventory, and select which players may open it. Invitations appear in those players' chat; the chest actor can also be dragged onto a scene. Use **Share loot chest** to change or revoke access and send another invitation.
+
+Players need an assigned character they own, and an active GM must remain connected to coordinate transfers. One entire inventory item is moved per action; currency and non-inventory items are not transferred. Loot windows refresh after another player takes or deposits an item. Linked tokens share their actor's inventory; unlinked tokens have separate inventories. Chest tokens must stay linked to their actor so the scene and chat show the same contents. Transferred equipment is unequipped, weapon ammunition/skill links are cleared, and transferred foci lose their previous binding.
+
 ## Localization
 
 Translation strings are not hand-maintained in `lang/*.json`. Each config module under `lang/config/` declares the set of keys a category needs in TypeScript; a Vite plugin (`vite-plugins/i18n-scaffold.ts`) scans those declarations on every build and scaffolds the locale JSON files automatically — adding new keys with a placeholder value, pruning keys that no longer exist, and leaving existing translations untouched. This keeps every locale file in sync with the code without anyone having to remember to update them by hand. Translating the system is just a matter of editing the values in the relevant `lang/<locale>.json` file.

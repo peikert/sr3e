@@ -18,6 +18,7 @@ Keep these SR3e rule decisions explicit:
 - Maximum skill rating during character creation is 6.
 - Delete skill items when their rating reaches 0.
 - Knowledge and language skills use Intelligence as their relevant threshold in buying flows.
+- Reading/writing is the greater of half the language rating (rounded down) and its independently purchased rating. Separate increases use language skill costs.
 - Karma pool starts with a free point.
 - Earned karma pool ceiling is `floor(lifetimeKarma * factor)`; the actual ceiling is `max(0, floor(lifetimeKarma * factor) - burnedKarma)`, and a refresh sets the pool to `1 + ceiling`.
 - Total karma pool value is `1 + earned ceiling`.

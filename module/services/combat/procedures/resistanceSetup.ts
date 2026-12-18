@@ -23,7 +23,7 @@ function toResistanceBuildInput(prep: ResistancePrep, defender: Defender) {
         defender as Parameters<typeof buildResistance>[0],
         {
             power: prep.tnBase,
-            damageType: `${prep.stagedStepBeforeResist}${prep.trackKey === "stun" ? "s" : "p"}`,
+            damageType: `${prep.stagedStepBeforeResist}${prep.trackKey === "stun" ? "stun" : ""}`,
             levelDelta: 0,
             attackTNAdd: 0,
             resistTNAdd: 0,
@@ -66,7 +66,8 @@ export function buildResistanceSetup(defender: Defender, prep: ResistancePrep): 
         }),
         commitFn: async (roll: unknown) => {
             const rollSnap = roll as RollSnapshot;
-            const tn = rollState.targetNumber + lockedMods.reduce((s, m) => s + m.value, 0);
+            const rolledTN = Number(rollSnap.options?.targetNumber);
+            const tn = rolledTN > 0 ? rolledTN : rollState.targetNumber + lockedMods.reduce((s, m) => s + m.value, 0);
             const bodySuccesses = countSuccesses({ ...rollSnap, options: { ...rollSnap.options, targetNumber: tn } });
 
             const build = toResistanceBuildInput(prep, defender);

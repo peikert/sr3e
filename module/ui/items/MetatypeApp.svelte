@@ -53,6 +53,22 @@ import { localize } from "../../services/utilities";
       { key: "intelligence", label: localize(attributes.intelligence), value: system.attributeLimits.intelligence, path: "system.attributeLimits" },
       { key: "willpower",    label: localize(attributes.willpower),    value: system.attributeLimits.willpower,    path: "system.attributeLimits" },
    ]);
+
+   const attributeModifiers = $derived(
+      attributeLimits.map((e) => ({ ...e, value: system.attributeModifiers[e.key], path: "system.attributeModifiers" })),
+   );
+
+   const effectNumbers = $derived([
+      { key: "ballistic", label: localize(traits.dermalBallistic), value: system.dermalArmor.ballistic, path: "system.dermalArmor" },
+      { key: "impact",    label: localize(traits.dermalImpact),    value: system.dermalArmor.impact,    path: "system.dermalArmor" },
+      { key: "armed",     label: localize(traits.reachArmed),      value: system.reach.armed,           path: "system.reach" },
+      { key: "unarmed",   label: localize(traits.reachUnarmed),    value: system.reach.unarmed,         path: "system.reach" },
+   ]);
+
+   const visionFlags = $derived([
+      { key: "lowLight",      label: localize(traits.lowLight),      value: system.vision.lowLight },
+      { key: "thermographic", label: localize(traits.thermographic), value: system.vision.thermographic },
+   ]);
 </script>
 
 <ItemSheetWrapper csslayout="double">
@@ -107,6 +123,34 @@ import { localize } from "../../services/utilities";
             <LabeledNumberInput {item} {...entry} />
          {/each}
       </div>
+   </ItemSheetComponent>
+
+   <ItemSheetComponent>
+      <h3 class="staticlayout">{localize(traits.modifiers)}</h3>
+      <div class="stat-grid two-column">
+         {#each attributeModifiers as entry}
+            <LabeledNumberInput {item} {...entry} />
+         {/each}
+      </div>
+   </ItemSheetComponent>
+
+   <ItemSheetComponent>
+      <h3 class="staticlayout">{localize(traits.effects)}</h3>
+      <div class="stat-grid two-column">
+         {#each effectNumbers as entry}
+            <LabeledNumberInput {item} {...entry} />
+         {/each}
+      </div>
+      {#each visionFlags as flag}
+         <label class="metatype-flag">
+            <input
+               type="checkbox"
+               checked={flag.value}
+               onchange={(e) => item.update({ [`system.vision.${flag.key}`]: (e.target as HTMLInputElement).checked }, { render: false })}
+            />
+            {flag.label}
+         </label>
+      {/each}
    </ItemSheetComponent>
 
    <ItemSheetComponent>

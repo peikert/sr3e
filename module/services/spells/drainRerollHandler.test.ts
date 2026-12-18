@@ -173,6 +173,42 @@ describe("handleDrainDone", () => {
         });
     });
 
+    it("reduces stun drain by one box when the caster has a trauma dampener", async () => {
+        const actor = {
+            id: "a1",
+            system: { health: { stun: { value: 0 }, physical: { value: 0 }, overflow: { value: 0 } } },
+            items: [{ type: "augmentation", system: { specialEffects: ["traumaDampener"] } }],
+            update: vi.fn().mockResolvedValue(undefined),
+        };
+        setGame("gm1", true, actor);
+
+        await handleDrainDone(flag({ baseLevel: "m", track: "stun", results: [] }));
+
+        expect(actor.update).toHaveBeenCalledWith({
+            "system.health.stun.value": 2,
+            "system.health.physical.value": 0,
+            "system.health.overflow.value": 0,
+        });
+    });
+
+    it("converts one physical drain box to stun and reduces physical drain by one", async () => {
+        const actor = {
+            id: "a1",
+            system: { health: { stun: { value: 0 }, physical: { value: 0 }, overflow: { value: 0 } } },
+            items: [{ type: "augmentation", system: { specialEffects: ["traumaDampener"] } }],
+            update: vi.fn().mockResolvedValue(undefined),
+        };
+        setGame("gm1", true, actor);
+
+        await handleDrainDone(flag({ baseLevel: "s", track: "physical", results: [] }));
+
+        expect(actor.update).toHaveBeenCalledWith({
+            "system.health.stun.value": 1,
+            "system.health.physical.value": 5,
+            "system.health.overflow.value": 0,
+        });
+    });
+
     it("does nothing when the clicking user is not authorized", async () => {
         const actor = { id: "a1", system: { health: { stun: { value: 0 }, physical: { value: 0 }, overflow: { value: 0 } } }, update: vi.fn() };
         setGame("player2", false, { ...actor, ownership: { player1: 3 } });

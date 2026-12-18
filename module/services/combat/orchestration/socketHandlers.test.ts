@@ -116,6 +116,62 @@ describe("registerPoolRefreshHook", () => {
         expect(update).not.toHaveBeenCalled();
     });
 
+    it("refreshes all combatant pools when the combat tracker starts", async () => {
+        const update = vi.fn().mockResolvedValue(undefined);
+        const focusUpdate = vi.fn().mockResolvedValue(undefined);
+        const actor = {
+            update,
+            items: [{ type: "focus", system: { dice: { spent: 2 } }, update: focusUpdate }],
+        };
+        const hook = getRegisteredHook();
+
+        await hook({ combatants: { contents: [combatantWith(actor)] } }, { started: true });
+
+        expect(update).toHaveBeenCalledWith({
+            "system.dicePools.combat.spent": 0,
+            "system.dicePools.astral.spent": 0,
+            "system.dicePools.astralCombat.spent": 0,
+            "system.dicePools.hacking.spent": 0,
+            "system.dicePools.control.spent": 0,
+            "system.dicePools.spell.spent": 0,
+            "system.dicePools.athletics.spent": 0,
+            "system.dicePools.social.spent": 0,
+            "system.dicePools.task.spent": 0,
+        });
+        expect(focusUpdate).toHaveBeenCalledWith({ "system.dice.spent": 0 });
+    });
+
+    it("does not refresh pools when the combat tracker stops", async () => {
+        const update = vi.fn();
+        const hook = getRegisteredHook();
+
+        await hook({ combatants: { contents: [combatantWith({ update })] } }, { started: false });
+
+        expect(update).not.toHaveBeenCalled();
+    });
+
+    it("restores allocated spell defense dice when pools refresh", async () => {
+        const update = vi.fn().mockResolvedValue(undefined);
+        const defense = {
+            spellDefense: [{ tokenUuid: "token", sorcery: 1, spellPool: 1, sorceryUsed: 2, spellPoolUsed: 1 }],
+            shielding: null,
+            sorcerySpent: 2,
+        };
+        const actor = { update, items: [], getFlag: (_scope: string, key: string) => key === "magicDefense" ? defense : undefined };
+        const hook = getRegisteredHook();
+
+        await hook({ combatants: { contents: [combatantWith(actor)] } }, { round: 2 });
+
+        expect(update).toHaveBeenCalledWith(expect.objectContaining({
+            "system.dicePools.spell.spent": 0,
+            "flags.sr3e.magicDefense": {
+                spellDefense: { tokenUuids: ["token"], sorcery: 3, spellPool: 2, sorceryUsed: 0, spellPoolUsed: 0 },
+                shielding: null,
+                sorcerySpent: 0,
+            },
+        }));
+    });
+
     it("resets dice pool spent counters (Karma Pool is GM-manual only, not touched here)", async () => {
         const update = vi.fn().mockResolvedValue(undefined);
         const actor = { system: {}, update, items: [] };

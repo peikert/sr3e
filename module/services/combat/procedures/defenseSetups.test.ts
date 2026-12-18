@@ -22,7 +22,6 @@ const exportCtx = (roundsFired = 1): ContestExport => ({
 
 function makeContest(rounds = 1): string {
     const initiatorRoll = { terms: [], options: { targetNumber: 4 }, meta: { flavor: "", procedureKind: "firearm" } };
-    const fakeActor: any = { id: "att1", system: {} };
     const fakeTarget: any = { id: "def1", name: "Defender", system: {}, items: { contents: [] } };
     (globalThis as any).game = { actors: { get: () => fakeTarget }, users: { values: () => [][Symbol.iterator]() }, user: { id: "u1" }, socket: null };
     const { contestId } = startContest(

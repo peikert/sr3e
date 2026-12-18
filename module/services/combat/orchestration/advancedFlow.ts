@@ -1,5 +1,6 @@
 import { buildRollSnapshot } from "./rollSnapshot";
 import { extractDieResults, renderAdvancedRollSummary } from "../../../ui/combat/chat/renderRollSummary";
+import { computeFinalTN } from "../diceFormula";
 import type { RerollFlag } from "./rerollHandler";
 import type { SR3ERoll } from "./SR3ERoll";
 import type { RollState } from "../diceFormula";
@@ -12,7 +13,9 @@ export async function executeAdvancedFlow(
     actor: unknown,
     opts: { poolKey?: string } = {},
 ): Promise<void> {
-    await setup.commitFn(roll.toSnapshot(), actor);
+    // Contest responses (selfPublish: false) are rendered later from this
+    // snapshot, so they need the full options/meta, not just the bare roll.
+    await setup.commitFn(setup.selfPublish ? roll.toSnapshot() : buildRollSnapshot(roll, setup, state, opts.poolKey), actor);
 
     if (!setup.selfPublish) return;
 
@@ -32,6 +35,27 @@ export async function executeAdvancedFlow(
         rerollCount: 0,
         vehicleSpeedAdjustment: setup.vehicleSpeedAdjustment,
     } : undefined;
+    const login = setup.matrixLogin && actorId ? {
+        ...setup.matrixLogin,
+        actorId,
+        targetNumber: computeFinalTN(state, 2),
+    } : undefined;
+    const hostSearch = setup.matrixHostSearch && actorId ? {
+        ...setup.matrixHostSearch,
+        actorId,
+        targetNumber: computeFinalTN(state, 2),
+    } : undefined;
+    const resourceSearch = setup.matrixResourceSearch && actorId ? {
+        ...setup.matrixResourceSearch,
+        actorId,
+        targetNumber: computeFinalTN(state, 2),
+    } : undefined;
+    const sr3eFlags = {
+        ...(reroll ? { reroll } : {}),
+        ...(login ? { matrixLogin: login } : {}),
+        ...(hostSearch ? { matrixHostSearch: hostSearch } : {}),
+        ...(resourceSearch ? { matrixResourceSearch: resourceSearch } : {}),
+    };
 
     const speaker = typeof ChatMessage !== "undefined"
         ? (ChatMessage as any).getSpeaker?.({ actor }) ?? {}
@@ -41,6 +65,7 @@ export async function executeAdvancedFlow(
         content: html,
         speaker,
         rolls: roll.foundryRoll ? [roll.foundryRoll] : undefined,
-        flags: reroll ? { sr3e: { reroll } } : undefined,
+        flags: Object.keys(sr3eFlags).length > 0 ? { sr3e: sr3eFlags } : undefined,
+        ...(setup.whisperToGM ? { whisper: (ChatMessage as any).getWhisperRecipients?.("GM")?.map((u: { id: string }) => u.id) } : {}),
     });
 }

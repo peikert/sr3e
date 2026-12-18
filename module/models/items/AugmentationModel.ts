@@ -27,6 +27,9 @@ export default class AugmentationModel extends foundry.abstract.TypeDataModel<Au
           integer: true,
         }),
       })),
+      specialEffects: new ArrayField(new StringField(), {
+        initial: [],
+      }),
       portability: new EmbeddedDataField(PortabilityModel),
       commodity: new EmbeddedDataField(CommodityModel),
     };
@@ -43,6 +46,7 @@ type AugmentationSchema = {
   category: StringField;
   essenceCost: NumberField;
   tnModifiers: ArrayField<SchemaField<TnModifierEntry>>;
+  specialEffects: ArrayField<StringField>;
   portability: EmbeddedDataField<typeof PortabilityModel>;
   commodity: EmbeddedDataField<typeof CommodityModel>;
 };

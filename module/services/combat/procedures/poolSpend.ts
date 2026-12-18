@@ -1,5 +1,7 @@
+import { isCombatActive } from "../combatState";
+
 export async function spendProcedurePool(actor: any, poolKey: string | null | undefined, dice: number): Promise<Record<string, unknown>> {
-    if (!poolKey || dice <= 0) return {};
+    if (!isCombatActive() || !poolKey || dice <= 0) return {};
 
     if (poolKey.startsWith("focus:")) {
         const focusId = poolKey.slice("focus:".length);
@@ -15,7 +17,7 @@ export async function spendProcedurePool(actor: any, poolKey: string | null | un
 }
 
 export async function spendProcedureFocus(actor: any, focusKey: string | null | undefined, dice: number): Promise<void> {
-    if (!focusKey || dice <= 0) return;
+    if (!isCombatActive() || !focusKey || dice <= 0) return;
     if (!focusKey.startsWith("focus:")) return;
     const focusId = focusKey.slice("focus:".length);
     const focus = actor.items?.get?.(focusId);

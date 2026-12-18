@@ -27,6 +27,7 @@ const availableEntries = $derived(
    entries
       .filter((entry) =>
          (entry.system as Record<string, any>).skillType === category
+         && !(category === "language" && /\s+L\s*\/\s*S\s*$/i.test(entry.name ?? ""))
          && !actor.items.contents.some((item) => skillCatalogUuid(item) === entry.uuid)
       )
       .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""))
@@ -56,7 +57,11 @@ async function addSelected(): Promise<void> {
             && specializationChoices.includes(selectedSpecialization)
             ? [{ name: selectedSpecialization, value: 0 }]
             : [];
-         if (category === "language" && skillData.readwrite) skillData.readwrite.value = 0;
+         if (category === "language" && skillData.readwrite) {
+            skillData.readwrite.value = 0;
+            skillData.readwrite.purchasedValue = null;
+            skillData.readwrite.creationPurchases = [];
+         }
       }
       source.flags = {
          sr3e: {

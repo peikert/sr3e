@@ -1,6 +1,7 @@
 <script lang="ts">
-import { untrack } from "svelte";
-import { localize } from "../../services/utilities";
+import { onDestroy, untrack } from "svelte";
+import { localize, pickImagePath } from "../../services/utilities";
+import { placeFreeMatrixPersona } from "../../services/matrix/matrixScene";
 import Image from "../common-components/Image.svelte";
 import ItemSheetComponent from "../common-components/ItemSheetComponent.svelte";
 import ItemSheetWrapper from "../common-components/ItemSheetWrapper.svelte";
@@ -11,6 +12,7 @@ import LabeledNumberInput from "./LabeledNumberInput.svelte";
 import {
     computeDetectionFactor,
     cyberdeckMetricUpdates,
+    deckSleazeRating,
     numberValue,
     personaKeys,
     responseIncreaseMax,
@@ -20,6 +22,11 @@ const p = $props<{ item: Item }>();
 const item = untrack(() => p.item);
 const system = $derived((item.system as Record<string, any>));
 const cyberdeck = $derived(CONFIG.SR3E.CYBERDECK);
+let version = $state(0);
+const hooks = ["createItem", "updateItem", "deleteItem"].map((name) => [name, Hooks.on(name, (changed: Item) => {
+    if (changed === item || (item.parent && changed.parent?.uuid === item.parent.uuid)) version++;
+})] as const);
+onDestroy(() => hooks.forEach(([name, id]) => Hooks.off(name, id)));
 
 let name = $state(item.name as string);
 
@@ -28,8 +35,19 @@ const responseMax = $derived(responseIncreaseMax(mpcp));
 const responseIncrease = $derived(Math.min(numberValue(system.stats?.responseIncrease), responseMax));
 const personaSum = $derived(personaKeys.reduce((sum, key) => sum + numberValue(system.persona?.[key]), 0));
 const personaMax = $derived(mpcp * 3);
-const sleazeRating = $derived(Math.min(numberValue(system.sleazeRating), mpcp));
-const detectionFactor = $derived(computeDetectionFactor(system.persona?.masking, sleazeRating, mpcp));
+const personaImage = $derived.by(() => {
+    void version;
+    return typeof system.personaImage === "string" ? system.personaImage : "";
+});
+const sleazeRating = $derived.by(() => {
+    void version;
+    const actor = item.parent;
+    return deckSleazeRating(item.id, actor instanceof Actor ? actor.items : []);
+});
+const detectionFactor = $derived.by(() => {
+    void version;
+    return computeDetectionFactor(system.persona?.masking, sleazeRating);
+});
 
 async function update(path: string, value: unknown): Promise<void> {
     await (item as any).update({ [path]: value, ...metricUpdates() }, { render: false });
@@ -39,9 +57,8 @@ async function updateMpcp(value: number): Promise<void> {
     const nextMpcp = Math.max(0, Math.round(value));
     const updates: Record<string, unknown> = { "system.mpcp": nextMpcp };
     for (const key of personaKeys) updates[`system.persona.${key}`] = Math.min(numberValue(system.persona?.[key]), nextMpcp);
-    updates["system.sleazeRating"] = Math.min(numberValue(system.sleazeRating), nextMpcp);
     updates["system.stats.responseIncrease"] = Math.min(numberValue(system.stats?.responseIncrease), responseIncreaseMax(nextMpcp));
-    await (item as any).update({ ...updates, ...metricUpdates(nextMpcp) }, { render: false });
+    await (item as any).update({ ...updates, ...metricUpdates(nextMpcp, Math.min(numberValue(system.persona?.masking), nextMpcp)) }, { render: false });
 }
 
 async function updatePersona(key: string, value: number): Promise<void> {
@@ -58,13 +75,29 @@ async function updateResponse(value: number): Promise<void> {
     await update("system.stats.responseIncrease", Math.max(0, Math.min(Math.round(value), responseMax)));
 }
 
-async function updateSleazeRating(value: number): Promise<void> {
-    const capped = Math.max(0, Math.min(Math.round(value), mpcp));
-    await (item as any).update({ "system.sleazeRating": capped, ...metricUpdates(mpcp, system.persona?.masking, capped) }, { render: false });
+function metricUpdates(nextMpcp = mpcp, masking = system.persona?.masking): Record<string, unknown> {
+    return cyberdeckMetricUpdates(item, masking, nextMpcp, sleazeRating);
 }
 
-function metricUpdates(nextMpcp = mpcp, masking = system.persona?.masking, nextSleaze = sleazeRating): Record<string, unknown> {
-    return cyberdeckMetricUpdates(item, masking, nextMpcp, nextSleaze);
+async function choosePersonaImage(): Promise<void> {
+    try {
+        const path = await pickImagePath(personaImage || item.img, "tiles");
+        await item.update({ "system.personaImage": path });
+    } catch (error) {
+        console.error("SR3E | Could not update persona image", error);
+        ui.notifications.error(localize("sr3e.cyberdeck.personaImageError"));
+    }
+}
+
+async function createPersonaToken(): Promise<void> {
+    try {
+        const actor = item.parent;
+        if (!(actor instanceof Actor)) throw new Error(localize("sr3e.cyberdeck.personaActorRequired"));
+        await placeFreeMatrixPersona(actor, item);
+    } catch (error) {
+        console.error("SR3E | Could not create persona token", error);
+        ui.notifications.error(error instanceof Error ? error.message : localize("sr3e.cyberdeck.personaTokenError"));
+    }
 }
 </script>
 
@@ -92,11 +125,21 @@ function metricUpdates(nextMpcp = mpcp, masking = system.persona?.masking, nextS
 
     <ItemSheetComponent>
         <h3>{localize(cyberdeck.persona)}</h3>
+        <div class="cyberdeck-persona-image">
+            {#if personaImage}
+                <img src={personaImage} alt={localize("sr3e.cyberdeck.personaImage")} />
+            {:else}
+                <span>{localize("sr3e.cyberdeck.personaImageDefault")}</span>
+            {/if}
+            <button type="button" onclick={() => void choosePersonaImage()}>{localize("sr3e.cyberdeck.personaImageChoose")}</button>
+            {#if item.parent instanceof Actor}
+                <button type="button" onclick={() => void createPersonaToken()}>{localize("sr3e.cyberdeck.personaTokenCreate")}</button>
+            {/if}
+        </div>
         <div class="stat-grid two-column">
             {#each personaKeys as key}
                 <LabeledNumberInput key={key} label={localize(cyberdeck[key])} value={system.persona?.[key] ?? 0} onUpdate={(value) => updatePersona(key, value)} />
             {/each}
-            <LabeledNumberInput key="sleazeRating" label={localize(cyberdeck.sleazeRating)} value={sleazeRating} onUpdate={updateSleazeRating} />
             <LabeledNumberInput key="detectionFactor" label={localize(cyberdeck.detectionFactor)} value={detectionFactor} disabled={true} />
         </div>
         <p class:warning={personaSum > personaMax}>{localize(cyberdeck.personaSum)}: {personaSum} / {personaMax}</p>

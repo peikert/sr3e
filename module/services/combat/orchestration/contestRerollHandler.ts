@@ -1,4 +1,5 @@
-import { computeNetSuccesses, computeSignedNetSuccesses, canCurrentUserActFor, signalContestBothDone } from "../engine/contestCoordinator";
+import { computeNetSuccesses, computeSignedNetSuccesses, countSuccesses, canCurrentUserActFor, signalContestBothDone } from "../engine/contestCoordinator";
+import { expectedDamageCode } from "../damagePacket";
 import { getKarmaActor, karmaBuySuccess, karmaPoolReroll, notifyKarmaSpendDeclined, type KarmaActor } from "./karmaRerollCore";
 import { spellDamageStaging, renderSpellDamageStaging } from "../../spells/spellCombat";
 import { renderContestOutcome } from "../../../ui/combat/chat/renderContestOutcome";
@@ -23,13 +24,15 @@ export type ContestOutcomeFlag = {
     contestId: string;
     weaponName: string;
     exportCtx: ContestExport;
+    attackMode?: boolean;
+    defenseMode?: boolean;
     initiator: ContestSideData;
     target: ContestSideData;
 };
 
 export type ContestSideDelta = { side: ContestSide; results: DieEntry[]; rerollCount: number };
 
-function toRollSnapshot(side: ContestSideData): RollSnapshot {
+export function toRollSnapshot(side: ContestSideData): RollSnapshot {
     return {
         terms: [{ results: side.results.map(r => ({ active: true, result: r.result })) }],
         options: side.options,
@@ -73,6 +76,11 @@ export function rerenderContestMessage(flag: ContestOutcomeFlag): string {
         // (clamped) is still what gates damage, unaffected by this.
         netSuccesses: computeSignedNetSuccesses(initiatorRoll, targetRoll),
         extraHtml: renderSpellDamageStaging(staging),
+        attackMode: flag.attackMode,
+        defenseMode: flag.defenseMode,
+        damageText: flag.attackMode && flag.exportCtx.damage
+            ? expectedDamageCode(flag.exportCtx.damage, countSuccesses(initiatorRoll))
+            : undefined,
     });
 }
 

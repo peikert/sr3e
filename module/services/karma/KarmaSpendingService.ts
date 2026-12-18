@@ -19,6 +19,7 @@
 import { get } from "svelte/store";
 import type { Writable } from "svelte/store";
 import { StoreManager } from "../../utilities/StoreManager.svelte";
+import { languageReadWriteRating } from "../skills/languageReadWrite";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -38,8 +39,10 @@ export interface SkillSession {
     snapshot: {
         value: number;
         specializations: Array<{ name: string; value: number }>;
+        readwrite?: number;
     };
     sessionSpecInitialRatings: number[]; // initial rating of each session-added spec, in addition order
+    readwritePurchases: Array<{ previous: number; rating: number; cost: number }>;
 }
 
 // ─── Service ──────────────────────────────────────────────────────────────────
@@ -223,7 +226,10 @@ export class KarmaSpendingService {
         const skillKey = this.#getSkillKey(skill);
         const value = get(StoreManager.Instance.GetRWStore<number>(skill, `${skillKey}.value`));
         const specializations = get(StoreManager.Instance.GetRWStore<Array<{ name: string; value: number }>>(skill, `${skillKey}.specializations`)).map(s => ({ ...s }));
-        this.#getSkillRegistryStore(actor).update(r => ({ ...r, [skill.id!]: { stagedSpent: 0, snapshot: { value, specializations }, sessionSpecInitialRatings: [] } }));
+        const readwrite = skillKey === "languageSkill"
+            ? get(StoreManager.Instance.GetRWStore<number>(skill, "languageSkill.readwrite.purchasedValue"))
+            : undefined;
+        this.#getSkillRegistryStore(actor).update(r => ({ ...r, [skill.id!]: { stagedSpent: 0, snapshot: { value, specializations, readwrite }, sessionSpecInitialRatings: [], readwritePurchases: [] } }));
     }
 
     cancelSkillSession(actor: Actor, skill: Item): void {
@@ -233,6 +239,9 @@ export class KarmaSpendingService {
         const skillKey = this.#getSkillKey(skill);
         StoreManager.Instance.GetRWStore<number>(skill, `${skillKey}.value`).set(session.snapshot.value);
         StoreManager.Instance.GetRWStore<Array<{ name: string; value: number }>>(skill, `${skillKey}.specializations`).set(session.snapshot.specializations.map(s => ({ ...s })));
+        if (session.snapshot.readwrite !== undefined) {
+            StoreManager.Instance.GetRWStore<number>(skill, "languageSkill.readwrite.purchasedValue").set(session.snapshot.readwrite);
+        }
         registry.update(r => { const next = { ...r }; delete next[skill.id!]; return next; });
     }
 
@@ -282,6 +291,57 @@ export class KarmaSpendingService {
         this.#getSkillRegistryStore(actor).update(r => ({
             ...r,
             [skill.id!]: { ...r[skill.id!]!, stagedSpent: (r[skill.id!]?.stagedSpent ?? 0) - refund },
+        }));
+    }
+
+    canStageReadWriteIncrement(actor: Actor, skill: Item, linkedAttrRating: number): boolean {
+        const language = get(StoreManager.Instance.GetRWStore<number>(skill, "languageSkill.value"));
+        const purchased = get(StoreManager.Instance.GetRWStore<number>(skill, "languageSkill.readwrite.purchasedValue"));
+        const rating = languageReadWriteRating(language, purchased);
+        return this.#remainingKarma(actor) >= this.calcSkillCost(rating + 1, linkedAttrRating, false);
+    }
+
+    stageReadWriteIncrement(actor: Actor, skill: Item, linkedAttrRating: number): void {
+        const registry = this.#getSkillRegistryStore(actor);
+        const session = get(registry)[skill.id!];
+        if (!session || !this.canStageReadWriteIncrement(actor, skill, linkedAttrRating)) return;
+        const language = get(StoreManager.Instance.GetRWStore<number>(skill, "languageSkill.value"));
+        const store = StoreManager.Instance.GetRWStore<number>(skill, "languageSkill.readwrite.purchasedValue");
+        const previous = get(store);
+        const rating = languageReadWriteRating(language, previous) + 1;
+        const cost = this.calcSkillCost(rating, linkedAttrRating, false);
+        store.set(rating);
+        registry.update(r => ({
+            ...r,
+            [skill.id!]: {
+                ...r[skill.id!]!,
+                stagedSpent: r[skill.id!]!.stagedSpent + cost,
+                readwritePurchases: [...r[skill.id!]!.readwritePurchases, { previous, rating, cost }],
+            },
+        }));
+    }
+
+    canStageReadWriteDecrement(actor: Actor, skill: Item): boolean {
+        const session = get(this.#getSkillRegistryStore(actor))[skill.id!];
+        const purchase = session?.readwritePurchases.at(-1);
+        if (!purchase) return false;
+        const language = get(StoreManager.Instance.GetRWStore<number>(skill, "languageSkill.value"));
+        return purchase.rating > Math.floor(language / 2);
+    }
+
+    stageReadWriteDecrement(actor: Actor, skill: Item): void {
+        if (!this.canStageReadWriteDecrement(actor, skill)) return;
+        const registry = this.#getSkillRegistryStore(actor);
+        const session = get(registry)[skill.id!]!;
+        const purchase = session.readwritePurchases.at(-1)!;
+        StoreManager.Instance.GetRWStore<number>(skill, "languageSkill.readwrite.purchasedValue").set(purchase.previous);
+        registry.update(r => ({
+            ...r,
+            [skill.id!]: {
+                ...r[skill.id!]!,
+                stagedSpent: r[skill.id!]!.stagedSpent - purchase.cost,
+                readwritePurchases: r[skill.id!]!.readwritePurchases.slice(0, -1),
+            },
         }));
     }
 

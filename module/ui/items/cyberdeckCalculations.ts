@@ -9,22 +9,29 @@ export function actorAttributeTotal(item: Item, key: string): number {
     return numberValue(attribute?.value) + numberValue(attribute?.mod);
 }
 
-export function cappedRating(value: unknown, mpcp: number): number {
-    return Math.min(numberValue(value), mpcp);
-}
-
 export function responseIncreaseMax(mpcp: number): number {
     return Math.min(3, Math.floor(mpcp / 4));
 }
 
-// Sleaze is a Special Utility (SR3 p.207, p.221), not one of the four
-// Persona Programs — it only ever feeds Detection Factor, never a roll of
-// its own, so it's a dedicated capped field rather than a member of the
-// persona/utilities collections.
-export function computeDetectionFactor(masking: unknown, sleazeRating: unknown, mpcp: number): number {
-    const cappedMasking = cappedRating(masking, mpcp);
-    const cappedSleaze = cappedRating(sleazeRating, mpcp);
-    return cappedSleaze > 0 ? Math.ceil((cappedMasking + cappedSleaze) / 2) : Math.ceil(cappedMasking / 2);
+export function computeDetectionFactor(masking: unknown, sleazeRating: unknown): number {
+    return Math.ceil((numberValue(masking) + numberValue(sleazeRating)) / 2);
+}
+
+export function deckSleazeRating(deckId: string | null, programs: Iterable<Item>): number {
+    if (!deckId) return 0;
+    let rating = 0;
+    for (const program of programs) {
+        const system = program.system as Record<string, unknown>;
+        if (program.type === "matrixprogram" && system.deckId === deckId && system.loaded && system.isSleaze) {
+            rating = Math.max(rating, numberValue(system.rating));
+        }
+    }
+    return rating;
+}
+
+export function deckDetectionFactor(deck: Item, programs: Iterable<Item>): number {
+    const system = deck.system as Record<string, any>;
+    return computeDetectionFactor(system.persona?.masking, deckSleazeRating(deck.id, programs));
 }
 
 export function computeHackingPool(item: Item, mpcp: number): number {
@@ -38,7 +45,7 @@ export function cyberdeckMetricUpdates(
     sleazeRating: unknown,
 ): Record<string, unknown> {
     return {
-        "system.derived.detectionFactor": computeDetectionFactor(masking, sleazeRating, mpcp),
+        "system.derived.detectionFactor": computeDetectionFactor(masking, sleazeRating),
         "system.derived.hackingPool": computeHackingPool(item, mpcp),
     };
 }

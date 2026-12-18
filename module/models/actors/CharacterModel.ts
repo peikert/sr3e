@@ -6,12 +6,14 @@ import HealthModel from "./actor-components/Health";
 import DicePoolsModel from "./actor-components/DicePools";
 import MovementModel from "./actor-components/Movement";
 import GarageEntryModel from "./actor-components/GarageEntry";
+import CreatureModel from "./actor-components/Creature";
 
 type CharacterSchema = {
   attributes: EmbeddedDataField<typeof AttributesModel>;
   dicePools: EmbeddedDataField<typeof DicePoolsModel>;
   movement: EmbeddedDataField<typeof MovementModel>;
   profile: EmbeddedDataField<typeof ProfileModel>;
+  creature: EmbeddedDataField<typeof CreatureModel>;
   creation: EmbeddedDataField<typeof CreationModel>;
   karma: EmbeddedDataField<typeof KarmaModel>;
   health: EmbeddedDataField<typeof HealthModel>;
@@ -29,6 +31,7 @@ export default class CharacterModel extends foundry.abstract.TypeDataModel<
       dicePools: new EmbeddedDataField(DicePoolsModel),
       movement: new EmbeddedDataField(MovementModel),
       profile: new EmbeddedDataField(ProfileModel),
+      creature: new EmbeddedDataField(CreatureModel),
       creation: new EmbeddedDataField(CreationModel),
       karma: new EmbeddedDataField(KarmaModel),
       health: new EmbeddedDataField(HealthModel),

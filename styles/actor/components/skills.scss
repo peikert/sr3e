@@ -108,6 +108,31 @@ $skill-card-outer-bottom-right-clip: 0.45rem;
 	@include clipped-corners(0rem, 0rem, 0.75rem, 0.25rem);
 }
 
+.skills-component.gear-section {
+	flex: 1 1 auto;
+	min-height: 0;
+	height: 100%;
+}
+
+.skills-component.gear-section .skills-content {
+	flex: 1 1 auto;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.skills-component.gear-section .skills-content-inner {
+	flex: 1 1 auto;
+	min-height: 0;
+	max-height: none;
+}
+
+.runner-sheet-content:has(> .gear-section) {
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
 .skills-component.dossier-row-view .skills-content-inner {
 	max-height: 26rem;
 	scrollbar-width: thin;

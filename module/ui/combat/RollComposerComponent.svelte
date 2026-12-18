@@ -1,7 +1,7 @@
 <script lang="ts">
 import { onDestroy, onMount, untrack } from "svelte";
 import { writable } from "svelte/store";
-import { sumMods, upsertMod, removeMod } from "../../services/combat/modifierList";
+import { sumMods, poolCap, upsertMod, removeMod } from "../../services/combat/modifierList";
 import { computeDefaulting } from "../../services/combat/defaultingRules";
 import { resolveLinkedSkill, listDefaultingCandidates, type DefaultingCandidate } from "../../services/combat/procedures/resolveLinkedSkill";
 import { difficultyLabel } from "../../services/combat/procedures/composerHelpers";
@@ -13,7 +13,11 @@ import {
 } from "../../services/combat/procedures/composerService.svelte";
 import { executeProcedure } from "../../services/combat/orchestration/executeProcedure";
 import { spendProcedureFocus, spendProcedurePool } from "../../services/combat/procedures/poolSpend";
-import { isDicePoolAllowed, isDicePoolKey } from "../../services/combat/dicePoolPermissions";
+import { availablePoolDice } from "../../services/combat/poolAvailability";
+import { MAGIC_DEFENSE_FLAG, availablePoolAfterDefense, availableSorceryDice, readMagicDefense } from "../../services/spells/magicDefenseAccess";
+import { reservedDefenseDice } from "../../services/spells/magicDefense";
+import { isCombatActive } from "../../services/combat/combatState";
+import { DICE_POOL_KEYS, isDicePoolAllowed, isDicePoolKey } from "../../services/combat/dicePoolPermissions";
 import { FLAGS } from "../../constants/flags";
 import { localize } from "../../services/utilities";
 import type { IStoreManager } from "../../utilities/IStoreManager";
@@ -35,6 +39,9 @@ const karmaPoolStore = hasActorProp
 const disabledDicePoolsStore = hasActorProp
     ? storeManager.GetFlagStore<unknown>(actor, FLAGS.ACTOR.DISABLED_DICE_POOLS, undefined)
     : writable(undefined);
+const magicDefenseStore = hasActorProp
+    ? storeManager.GetFlagStore<unknown>(actor, MAGIC_DEFENSE_FLAG, undefined)
+    : writable(undefined);
 
 const composerState = getComposerState(actorId);
 
@@ -46,12 +53,14 @@ let targetNumber = $state(4);
 // baseModifiers (for the pre-default TN >= 8 guard) and writing the
 // defaulting mod back into the same array it depends on would loop.
 let baseModifiers: Modifier[] = $state([]);
-let poolDice = $state(0);
+let poolDiceByKey: Record<string, number> = $state({});
+let showPoolMenu = $state(false);
 let focusDice = $state(0);
 let karmaDice = $state(0);
 let isDefaulting = $state(false);
 let selectedForce = $state(1);
 let selectedDamageLevel = $state("m");
+let combatActive = $state(isCombatActive());
 // "" means default straight to the linked attribute; otherwise a
 // linkedSkillId-shaped value ("skillId" or "skillId::specIndex") picked
 // from defaultingCandidates.
@@ -72,14 +81,15 @@ const defaultingCandidates = $derived.by<DefaultingCandidate[]>(() => {
 const defaultingResult = $derived.by(() => {
     if (!isDefaulting || !setup) return null;
     const attrKey = setup.defaultingAttributeKey ?? null;
+    const caller = { system: actor.system, getFlag: () => $magicDefenseStore };
 
     if (selectedDefaultCandidateId) {
         const resolved = resolveLinkedSkill(actor, selectedDefaultCandidateId);
-        if (resolved) return computeDefaulting(resolved.skill, resolved.specIndex, resolved.linkedAttribute, actor, targetNumber, baseModifiers);
+        if (resolved) return computeDefaulting(resolved.skill, resolved.specIndex, resolved.linkedAttribute, caller, targetNumber, baseModifiers);
     }
 
     if (!attrKey) return null;
-    return computeDefaulting(null, null, attrKey, actor, targetNumber, baseModifiers);
+    return computeDefaulting(null, null, attrKey, caller, targetNumber, baseModifiers);
 });
 
 const defaultingMod = $derived.by<Modifier | null>(() => {
@@ -94,8 +104,11 @@ const modifiers = $derived<Modifier[]>([
     ...(defaultingMod ? [defaultingMod] : []),
     ...composerState.programModifiers,
 ]);
+const visibleModifiers = $derived(modifiers.filter(mod => mod.poolCap === undefined || mod.value !== 0));
 
 const modifiersTotal = $derived(sumMods(modifiers));
+const poolDiceCap = $derived(poolCap(modifiers));
+const drainPowerModifier = $derived(modifiers.find(mod => mod.id === "drain-power")?.value ?? 0);
 const finalTN = $derived(Math.max(2, targetNumber + modifiersTotal));
 const difficulty = $derived(difficultyLabel(finalTN));
 // Defaulting was requested but SR3E p.85's TN>=8-before-defaulting guard
@@ -103,10 +116,15 @@ const difficulty = $derived(difficultyLabel(finalTN));
 // silently use the linked skill's own (0) rating with no defaulting bonus
 // at all, which is never what the player intended by selecting Defaulting.
 const defaultingBlocked = $derived(isDefaulting && defaultingResult?.mode === "none");
-const canSubmit = $derived(finalTN >= 2 && !!setup && !defaultingBlocked);
-const effectiveDice = $derived(
-    defaultingResult && defaultingResult.mode !== "none" ? defaultingResult.dice : (setup?.rollState.dice ?? 0)
-);
+const canSubmit = $derived(finalTN >= 2 && !!setup && !defaultingBlocked && !setup.blockReason);
+const effectiveDice = $derived.by(() => {
+    if (defaultingResult && defaultingResult.mode !== "none") return defaultingResult.dice;
+    if (setup?.sorceryBaseDice !== undefined) {
+        return availableSorceryDice({ getFlag: () => $magicDefenseStore }, { type: "skill", name: "Sorcery" }, setup.sorceryBaseDice)
+            + (setup.sorceryBonusDice ?? 0);
+    }
+    return setup?.rollState.dice ?? 0;
+});
 const poolForbidden = $derived(!!defaultingMod?.forbidPool);
 const karmaCost = $derived(Math.round(0.5 * karmaDice * (karmaDice + 1)));
 const karmaBalance = $derived($karmaPoolStore ?? 0);
@@ -114,11 +132,49 @@ const maxAffordable = $derived(
     karmaBalance > 0 ? Math.floor((-1 + Math.sqrt(1 + 8 * karmaBalance)) * 0.5) : 0
 );
 const karmaCap = $derived(Math.min(maxAffordable, effectiveDice));
-const poolAvailable = $derived(
-    defaultingMod?.poolCap !== undefined
-        ? Math.min(composerState.poolAvailable, defaultingMod.poolCap)
-        : composerState.poolAvailable
+const poolDice = $derived(
+    composerState.selectedPoolKeys.reduce((sum, key) => sum + (poolDiceByKey[key] ?? 0), 0)
 );
+function rawPoolAvailable(key: string): number {
+    const pool = (actor.system as any)?.dicePools?.[key];
+    const defense = key === "spell" ? readMagicDefense({ getFlag: () => $magicDefenseStore }) : null;
+    const value = defense && reservedDefenseDice(defense).spellPool > 0
+        ? pool?.total ?? ((pool?.value ?? 0) + (pool?.mod ?? 0))
+        : pool?.value;
+    const raw = defense
+        ? availablePoolAfterDefense(value, pool?.spent, key, defense, combatActive)
+        : availablePoolDice(value, pool?.spent, combatActive);
+    const cap = composerState.poolAvailableOverrides?.[key];
+    return cap != null ? Math.min(raw, cap) : raw;
+}
+
+function refreshCombatAvailability(active = isCombatActive()): void {
+    combatActive = active;
+    if (!setup) return;
+    composerState.focusOptions = (setup.poolOptions ?? []).map(option => {
+        const item = option.itemId ? actor.items?.get?.(option.itemId) : null;
+        return {
+            key: option.key,
+            label: option.label,
+            available: item
+                ? availablePoolDice(item.system?.force, item.system?.dice?.spent, combatActive)
+                : availablePoolDice(option.available, 0, combatActive),
+        };
+    });
+    const selectedFocus = composerState.focusOptions.find(option => option.key === composerState.selectedFocusKey);
+    composerState.focusAvailable = selectedFocus?.available ?? 0;
+}
+
+const combatHookId = Hooks.on("updateCombat", refreshCombatAvailability);
+const deleteCombatHookId = Hooks.on("deleteCombat", () => refreshCombatAvailability(false));
+// Defaulting's pool cap applies to the combined pool dice, not per pool.
+function poolMax(key: string): number {
+    const available = rawPoolAvailable(key);
+    if (!Number.isFinite(poolDiceCap)) return available;
+    const others = poolDice - (poolDiceByKey[key] ?? 0);
+    return Math.max(0, Math.min(available, poolDiceCap - others));
+}
+const poolLabel = (key: string) => localize((CONFIG.SR3E.DICE_POOLS as Record<string, string>)[key] ?? key);
 const focusAvailable = $derived(composerState.focusAvailable);
 const forceControl = $derived(setup?.forceControl ?? null);
 const forceMin = $derived(forceControl?.min ?? 1);
@@ -128,8 +184,16 @@ const selectedFocusLabel = $derived(
     composerState.focusOptions.find(option => option.key === composerState.selectedFocusKey)?.label ?? composerState.selectedFocusKey
 );
 
-$effect(() => { if (poolDice > poolAvailable) poolDice = Math.max(0, poolAvailable); });
-$effect(() => { if (poolForbidden && poolDice > 0) poolDice = 0; });
+$effect(() => {
+    if (poolForbidden) {
+        if (poolDice > 0) poolDiceByKey = {};
+        return;
+    }
+    for (const key of composerState.selectedPoolKeys) {
+        const max = poolMax(key);
+        if ((poolDiceByKey[key] ?? 0) > max) poolDiceByKey[key] = max;
+    }
+});
 $effect(() => { if (focusDice > focusAvailable) focusDice = Math.max(0, focusAvailable); });
 $effect(() => { if (karmaDice > karmaCap) karmaDice = Math.max(0, karmaCap); });
 $effect(() => { if (!showDefaultingPicker && selectedDefaultCandidateId) selectedDefaultCandidateId = ""; });
@@ -144,7 +208,8 @@ export function open(newSetup: ProcedureSetup): void {
         ...(newSetup.rollState.modifiers ?? []),
         ...(woundPenalty > 0 ? [{ id: "wound-penalty", name: "Wound Penalty", value: woundPenalty }] : []),
     ];
-    poolDice = 0;
+    poolDiceByKey = {};
+    showPoolMenu = false;
     focusDice = 0;
     karmaDice = 0;
     selectedForce = newSetup.forceControl?.value ?? 1;
@@ -166,29 +231,53 @@ export function open(newSetup: ProcedureSetup): void {
     composerState.poolAvailableOverrides = newSetup.poolAvailableOverrides ?? null;
 
     if (newSetup.initialPoolKey && isDicePoolKey(newSetup.initialPoolKey) && isDicePoolAllowed($disabledDicePoolsStore, newSetup.initialPoolKey)) {
-        const pool = (actor.system as any)?.dicePools?.[newSetup.initialPoolKey];
-        const rawAvailable = Math.max(0, (pool?.value ?? 0) - (pool?.spent ?? 0));
-        const cap = composerState.poolAvailableOverrides?.[newSetup.initialPoolKey];
-        composerState.selectedPoolKey = newSetup.initialPoolKey;
-        composerState.poolAvailable = cap != null ? Math.min(rawAvailable, cap) : rawAvailable;
+        composerState.selectedPoolKeys = [newSetup.initialPoolKey];
     } else {
-        composerState.selectedPoolKey = null;
-        composerState.poolAvailable = 0;
+        composerState.selectedPoolKeys = [];
     }
+}
+
+// Pools still offered by "Add dice pool": allowed, not yet added, and with dice left.
+const poolChoices = $derived.by(() => {
+    if (!composerState.isOpen) return [];
+    return DICE_POOL_KEYS
+        .filter(key => isDicePoolAllowed($disabledDicePoolsStore, key) && !composerState.selectedPoolKeys.includes(key))
+        .map(key => ({ key, label: poolLabel(key), available: poolMax(key) }))
+        .filter(choice => choice.available > 0);
+});
+
+function addPool(key: string): void {
+    composerState.selectedPoolKeys = [...composerState.selectedPoolKeys, key];
+    showPoolMenu = false;
+}
+
+function removePool(key: string): void {
+    composerState.selectedPoolKeys = composerState.selectedPoolKeys.filter(k => k !== key);
+    poolDiceByKey[key] = 0;
+}
+
+async function onFireModeChange(mode: string): Promise<void> {
+    const control = setup?.fireModeControl;
+    if (!control || mode === control.value) return;
+    const next = await control.onChange(mode);
+    const isFireMod = (m: { id?: string; name: string }) => m.name === "recoil" || m.id === "multi-target";
+    const rebuilt = (next.rollState.modifiers ?? []).filter(isFireMod);
+    baseModifiers = [...baseModifiers.filter(m => !isFireMod(m)), ...rebuilt];
+    setup = next;
 }
 
 function onReset(): void {
     targetNumber = 4;
     baseModifiers = [];
-    poolDice = 0;
+    poolDiceByKey = {};
+    showPoolMenu = false;
     focusDice = 0;
     karmaDice = 0;
     selectedForce = setup?.forceControl?.value ?? 1;
     selectedDamageLevel = setup?.damageLevelControl?.value ?? "m";
     isDefaulting = false;
     selectedDefaultCandidateId = "";
-    composerState.selectedPoolKey = null;
-    composerState.poolAvailable = 0;
+    composerState.selectedPoolKeys = [];
     composerState.selectedFocusKey = null;
     composerState.focusAvailable = 0;
     composerState.programModifiers = [];
@@ -196,7 +285,7 @@ function onReset(): void {
 
 function onClose(): void {
     composerState.isOpen = false;
-    composerState.selectedPoolKey = null;
+    composerState.selectedPoolKeys = [];
     composerState.selectedFocusKey = null;
     composerState.poolAvailableOverrides = null;
     composerState.programModifiers = [];
@@ -205,11 +294,18 @@ function onClose(): void {
 
 async function onConfirm(): Promise<void> {
     if (!setup || !canSubmit) return;
-    const poolKey = composerState.selectedPoolKey;
-    if (poolKey && (!isDicePoolKey(poolKey) || !isDicePoolAllowed($disabledDicePoolsStore, poolKey))) {
+    const usedPools = composerState.selectedPoolKeys
+        .map(key => ({ key, dice: poolDiceByKey[key] ?? 0 }))
+        .filter(entry => entry.dice > 0);
+    if (usedPools.some(entry => !isDicePoolKey(entry.key) || !isDicePoolAllowed($disabledDicePoolsStore, entry.key))) {
         ui.notifications.warn(localize(CONFIG.SR3E.DICE_POOLS.poolNotAllowedWarning));
         return;
     }
+    if (usedPools.some(entry => entry.dice > rawPoolAvailable(entry.key))) {
+        ui.notifications.warn(localize(CONFIG.SR3E.DICE_POOLS.poolAvailabilityChanged));
+        return;
+    }
+    const poolKey = usedPools.map(entry => `${entry.key} ${entry.dice}`).join(", ");
 
     const currentSetup = withSelectedSpellOptions(setup, selectedForce, selectedDamageLevel);
     const finalState: RollState = {
@@ -224,18 +320,21 @@ async function onConfirm(): Promise<void> {
     };
 
     const focusKey = composerState.selectedFocusKey;
-    const usedPool = poolDice;
     const usedFocus = focusDice;
     const usedKarma = karmaCost;
 
     composerState.isOpen = false;
-    composerState.selectedPoolKey = null;
+    composerState.selectedPoolKeys = [];
     composerState.selectedFocusKey = null;
     composerState.programModifiers = [];
     setup = null;
+    poolDiceByKey = {};
+    showPoolMenu = false;
 
     const updates: Record<string, unknown> = {};
-    Object.assign(updates, await spendProcedurePool(actor, poolKey, usedPool));
+    for (const entry of usedPools) {
+        Object.assign(updates, await spendProcedurePool(actor, entry.key, entry.dice));
+    }
     await spendProcedureFocus(actor, focusKey, usedFocus);
     if (usedKarma > 0) {
         updates["system.karma.karmaPool.value"] = Math.max(0, karmaBalance - usedKarma);
@@ -287,6 +386,8 @@ function removeModById(id: string): void {
 
 onMount(() => registerComposerForActor(actorId, open));
 onDestroy(() => {
+    Hooks.off("updateCombat", combatHookId);
+    Hooks.off("deleteCombat", deleteCombatHookId);
     // Only the instance that still owns the registration may clear the shared
     // per-actor state — a superseded instance clearing it would split state
     // between the surviving composer and DicePools/MatrixProgramCard, which
@@ -365,6 +466,22 @@ onDestroy(() => {
         </div>
         {/if}
 
+        {#if setup.fireModeControl}
+        <!-- Weapon fire mode (persisted on the item) -->
+        <div class="attribute-card composer-unit">
+            <div class="attribute-card-shadow"></div>
+            <div class="attribute-card-outline">
+                <div class="attribute-card-displayarea"></div>
+                <h3 class="no-margin">Fire Mode</h3>
+                <select value={setup.fireModeControl.value} onchange={(e) => onFireModeChange((e.currentTarget as HTMLSelectElement).value)} class="roll-composer-type-select">
+                    {#each setup.fireModeControl.options as option (option.value)}
+                        <option value={option.value}>{option.label}</option>
+                    {/each}
+                </select>
+            </div>
+        </div>
+        {/if}
+
         {#if damageLevelControl}
         <!-- Spell Damage Level -->
         <div class="attribute-card composer-unit">
@@ -388,6 +505,12 @@ onDestroy(() => {
                 <div class="attribute-card-displayarea"></div>
                 <h3 class="no-margin">Target Number</h3>
                 <p class="composer-unit-meta composer-unit-meta--center">{difficulty} · Final: {finalTN}</p>
+                {#if setup.kind === "spell-drain"}
+                    <p class="composer-unit-meta composer-unit-meta--center">
+                        Drain Power Modifier: {drainPowerModifier > 0 ? `+${drainPowerModifier}` : drainPowerModifier}
+                    </p>
+                    <p class="composer-unit-meta composer-unit-meta--final-tn">Final Drain T.N.: {finalTN}</p>
+                {/if}
                 <div class="composer-counter">
                     <button class="composer-hud-btn" onclick={() => targetNumber = Math.max(2, targetNumber - 1)} aria-label="Decrease TN">
                         <i class="fa-solid fa-minus"></i>
@@ -414,19 +537,22 @@ onDestroy(() => {
                     <h3 class="no-margin">T.N. Modifiers</h3>
                     <span class="composer-unit-meta">Total: {modifiersTotal > 0 ? `+${modifiersTotal}` : modifiersTotal}</span>
                 </div>
+                {#if setup.kind === "resistance"}
+                    <p class="composer-unit-meta composer-unit-meta--final-tn">Final Target Number: {finalTN}</p>
+                {/if}
                 <button class="composer-hud-btn composer-hud-btn--add" onclick={addMod}>
                     <span>Add</span>
                 </button>
-                {#each modifiers as mod (mod.id ?? mod.name)}
+                {#each visibleModifiers as mod (mod.id ?? mod.name)}
                     {@const isAuto = mod.id === DEFAULTING_MOD_ID || mod.id?.startsWith("program-")}
                     <div class="mod-row">
                         <input class="mod-name" bind:value={mod.name} readonly={isAuto} disabled={isAuto} />
                         <div class="composer-counter composer-counter--compact">
-                            <button class="composer-hud-btn" onclick={() => mod.value--} disabled={isAuto}>
+                            <button class="composer-hud-btn" aria-label="-1" onclick={() => mod.value--} disabled={isAuto}>
                                 <i class="fa-solid fa-minus"></i>
                             </button>
                             <h1 class="counter-value counter-value--sm">{mod.value}</h1>
-                            <button class="composer-hud-btn" onclick={() => mod.value++} disabled={isAuto}>
+                            <button class="composer-hud-btn" aria-label="+1" onclick={() => mod.value++} disabled={isAuto}>
                                 <i class="fa-solid fa-plus"></i>
                             </button>
                         </div>
@@ -441,38 +567,54 @@ onDestroy(() => {
         </div>
         {/if}
 
-        <!-- Dice Pool: hidden only when defaulting fully forbids it
-             (skill-to-attribute); skill/specialization defaulting still
-             allows a pool, just capped lower (poolAvailable accounts for
-             this via defaultingMod.poolCap above). -->
-        {#if !poolForbidden && composerState.selectedPoolKey}
-            <div class="attribute-card composer-unit composer-unit--pool-active">
-                <div class="attribute-card-shadow"></div>
-                <div class="attribute-card-outline">
-                    <div class="attribute-card-displayarea"></div>
-                    <div class="composer-unit-row">
-                        <h3 class="no-margin">{composerState.selectedPoolKey}</h3>
-                        <span class="composer-unit-meta">Available: {poolAvailable}</span>
-                    </div>
-                    <div class="composer-counter composer-counter--compact">
-                        <button class="composer-hud-btn" onclick={() => poolDice = Math.max(0, poolDice - 1)}>
-                            <i class="fa-solid fa-minus"></i>
-                        </button>
-                        <h1 class="counter-value counter-value--sm">{poolDice}</h1>
-                        <button class="composer-hud-btn" onclick={() => poolDice = Math.min(poolAvailable, poolDice + 1)}>
-                            <i class="fa-solid fa-plus"></i>
-                        </button>
+        <!-- Dice Pools: one tile per added pool. Hidden only when defaulting
+             fully forbids pools (skill-to-attribute); skill/specialization
+             defaulting still allows pools, capped via poolMax. -->
+        {#if !poolForbidden}
+            {#each composerState.selectedPoolKeys as key (key)}
+                <div class="attribute-card composer-unit composer-unit--pool-active">
+                    <div class="attribute-card-shadow"></div>
+                    <div class="attribute-card-outline">
+                        <div class="attribute-card-displayarea"></div>
+                        <div class="composer-unit-row">
+                            <h3 class="no-margin">{poolLabel(key)}</h3>
+                            <span class="composer-unit-meta">Available: {poolMax(key)}</span>
+                            <button class="composer-btn-close" onclick={() => removePool(key)} title="Remove" aria-label="Remove pool">✕</button>
+                        </div>
+                        <div class="composer-counter composer-counter--compact">
+                            <button class="composer-hud-btn" aria-label="Fewer dice" onclick={() => poolDiceByKey[key] = Math.max(0, (poolDiceByKey[key] ?? 0) - 1)}>
+                                <i class="fa-solid fa-minus"></i>
+                            </button>
+                            <h1 class="counter-value counter-value--sm">{poolDiceByKey[key] ?? 0}</h1>
+                            <button class="composer-hud-btn" aria-label="More dice" onclick={() => poolDiceByKey[key] = Math.min(poolMax(key), (poolDiceByKey[key] ?? 0) + 1)}>
+                                <i class="fa-solid fa-plus"></i>
+                            </button>
+                        </div>
                     </div>
                 </div>
-            </div>
-        {:else if !isDefaulting && !composerState.selectedFocusKey}
-            <div class="attribute-card composer-unit composer-unit--hint">
-                <div class="attribute-card-shadow"></div>
-                <div class="attribute-card-outline">
-                    <div class="attribute-card-displayarea"></div>
-                    <p class="pool-hint-text">← click a pool to add dice</p>
-                </div>
-            </div>
+            {/each}
+            {#if !isDefaulting || composerState.selectedPoolKeys.length > 0}
+                {#if poolChoices.length > 0}
+                    <div class="attribute-card composer-unit composer-unit--hint">
+                        <div class="attribute-card-shadow"></div>
+                        <div class="attribute-card-outline">
+                            <div class="attribute-card-displayarea"></div>
+                            <button class="composer-add-pool" onclick={() => showPoolMenu = !showPoolMenu}>
+                                <i class="fa-solid fa-plus"></i> Add dice pool
+                            </button>
+                            {#if showPoolMenu}
+                                <div class="composer-pool-picker">
+                                    {#each poolChoices as choice (choice.key)}
+                                        <button class="composer-pool-choice" onclick={() => addPool(choice.key)}>
+                                            {choice.label} ({choice.available})
+                                        </button>
+                                    {/each}
+                                </div>
+                            {/if}
+                        </div>
+                    </div>
+                {/if}
+            {/if}
         {/if}
 
         {#if !isDefaulting && composerState.selectedFocusKey}
@@ -485,11 +627,11 @@ onDestroy(() => {
                         <span class="composer-unit-meta">Available: {focusAvailable}</span>
                     </div>
                     <div class="composer-counter composer-counter--compact">
-                        <button class="composer-hud-btn" onclick={() => focusDice = Math.max(0, focusDice - 1)}>
+                        <button class="composer-hud-btn" aria-label="-1" onclick={() => focusDice = Math.max(0, focusDice - 1)}>
                             <i class="fa-solid fa-minus"></i>
                         </button>
                         <h1 class="counter-value counter-value--sm">{focusDice}</h1>
-                        <button class="composer-hud-btn" onclick={() => focusDice = Math.min(focusAvailable, focusDice + 1)}>
+                        <button class="composer-hud-btn" aria-label="+1" onclick={() => focusDice = Math.min(focusAvailable, focusDice + 1)}>
                             <i class="fa-solid fa-plus"></i>
                         </button>
                     </div>
@@ -511,16 +653,20 @@ onDestroy(() => {
                         <span class="composer-unit-meta">Pool: {karmaBalance} · Cost: {karmaCost}</span>
                     </div>
                     <div class="composer-counter composer-counter--compact">
-                        <button class="composer-hud-btn" onclick={() => karmaDice = Math.max(0, karmaDice - 1)}>
+                        <button class="composer-hud-btn" aria-label="-1" onclick={() => karmaDice = Math.max(0, karmaDice - 1)}>
                             <i class="fa-solid fa-minus"></i>
                         </button>
                         <h1 class="counter-value counter-value--sm">{karmaDice}</h1>
-                        <button class="composer-hud-btn" onclick={() => karmaDice = Math.min(karmaCap, karmaDice + 1)}>
+                        <button class="composer-hud-btn" aria-label="+1" onclick={() => karmaDice = Math.min(karmaCap, karmaDice + 1)}>
                             <i class="fa-solid fa-plus"></i>
                         </button>
                     </div>
                 </div>
             </div>
+        {/if}
+
+        {#if setup?.blockReason}
+            <p class="composer-block-reason" style="color: #e66; margin: 0 0 0.4em;">{setup.blockReason}</p>
         {/if}
 
         <button class="composer-hud-btn composer-hud-btn--add" onclick={onConfirm} disabled={!canSubmit}>

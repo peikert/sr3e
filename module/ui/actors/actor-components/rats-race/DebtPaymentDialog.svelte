@@ -30,9 +30,9 @@ function confirm() {
    </div>
 {:else}
    <div class="form-group">
-      <label>Credit Stick</label>
+      <label for="debt-stick">Credit Stick</label>
       <div class="form-fields">
-         <select bind:value={selectedId}>
+         <select id="debt-stick" bind:value={selectedId}>
             {#each p.sticks as stick (stick.id)}
                <option value={stick.id}>{stick.name} ({formatNuyen((stick.system as any).amount)})</option>
             {/each}
@@ -40,9 +40,9 @@ function confirm() {
       </div>
    </div>
    <div class="form-group">
-      <label>Amount</label>
+      <label for="debt-amount">Amount</label>
       <div class="form-fields">
-         <input type="number" min="0" max={maxAmount} bind:value={amount} />
+         <input id="debt-amount" type="number" min="0" max={maxAmount} bind:value={amount} />
       </div>
    </div>
    <div class="form-footer">

@@ -55,6 +55,12 @@ describe("commodityPrice", () => {
     it("is 0 when the item has no commodity profile", () => {
         expect(commodityPrice(commodityItem({ commodity: undefined }))).toBe(0);
     });
+
+    it("prices a gadget stack, while other items retain their individual price", () => {
+        expect(commodityPrice({ ...commodityItem({ quantity: 3 }), type: "gadget" })).toBe(600);
+        expect(commodityPrice({ ...commodityItem({ quantity: 3 }), type: "weapon" })).toBe(200);
+        expect(commodityPrice({ ...commodityItem(), type: "gadget" })).toBe(200);
+    });
 });
 
 describe("hasCommodityComponent", () => {

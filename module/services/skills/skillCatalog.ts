@@ -68,7 +68,11 @@ function resetPersonalSkillData(skill: SkillData): void {
     if (!data) return;
     data.value = 0;
     data.specializations = [];
-    if (type === "language" && data.readwrite) data.readwrite.value = 0;
+    if (type === "language" && data.readwrite) {
+        data.readwrite.value = 0;
+        data.readwrite.purchasedValue = null;
+        data.readwrite.creationPurchases = [];
+    }
 }
 
 export function buildSkillCatalogSource(

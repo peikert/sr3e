@@ -1,7 +1,8 @@
 import { countSuccesses, canCurrentUserActFor } from "../combat/engine/contestCoordinator";
 import { getKarmaActor, karmaBuySuccess, karmaPoolReroll, notifyKarmaSpendDeclined, type KarmaActor } from "../combat/orchestration/karmaRerollCore";
-import { applyDamageBoxesFromBaseline, type HealthBaseline } from "../combat/damageApplication";
+import { applyDamageDistributionFromBaseline, type HealthBaseline } from "../combat/damageApplication";
 import { boxesForLevel, stageStep, type DamageStep, type DamageTrack } from "../combat/damageMath";
+import { getDamageDistribution } from "../combat/itemSpecialEffects";
 import { renderDrainOutcome } from "../../ui/combat/chat/renderDrainOutcome";
 import { mergeMessageFlagAsGM } from "../combat/orchestration/messageRelay";
 import { serializeByKey } from "../writeQueue";
@@ -153,6 +154,13 @@ export async function handleDrainDone(flag: DrainOutcomeFlag): Promise<void> {
     if (!actor) return;
 
     const { boxes } = computeDrainOutcome(flag);
-    await applyDamageBoxesFromBaseline(actor as never, flag.actorId, flag.baseline, flag.track, boxes);
+    const distribution = getDamageDistribution(actor as never, flag.track, boxes);
+    await applyDamageDistributionFromBaseline(
+        actor as never,
+        flag.actorId,
+        flag.baseline,
+        distribution.stunBoxes,
+        distribution.physicalBoxes,
+    );
     if (typeof Hooks !== "undefined") Hooks.callAll("actorSystemRecalculated", actor);
 }

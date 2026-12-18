@@ -1,7 +1,10 @@
-import { beginAttack, onFirearmAttackResolved } from "./firearmFamily";
+import { beginAttack, onFirearmAttackResolved, planFire } from "./firearmFamily";
 import { resolveLinkedSkill } from "./resolveLinkedSkill";
-import { recoilModifier } from "../recoilTracker";
+import { recoilModifier, multiTargetModifier, priorShotsFired, inCombat } from "../recoilTracker";
 import { rangeModifier, resolveRange } from "../rangeService";
+import { hasItemSpecialEffect, ITEM_SPECIAL_EFFECTS } from "../itemSpecialEffects";
+import { localize } from "../../../services/utilities";
+import { firearmActionKind } from "../actionEconomy";
 import type { ProcedureSetup } from "./simpleSetups";
 import type { Modifier } from "../modifierList";
 
@@ -20,6 +23,7 @@ type WeaponSystem = {
     isDefaulting?: boolean;
     mode?: string;
     ammoId?: string;
+    isSmartlinked?: boolean;
 };
 
 type ActorId = { id: string };
@@ -50,8 +54,20 @@ export function buildFirearmSetup(
     const mods: Modifier[] = [];
 
     const declaredRounds = opts.declaredRounds ?? 1;
-    const recoilMod = recoilModifier(actor.id, weapon, declaredRounds);
+    const ammoAvailable = opts.ammoAvailable ?? null;
+    const targetId = (opts.targetToken as { id?: string } | null | undefined)?.id ?? null;
+    const firePlan = planFire(actor.id, weapon, { declaredRounds, ammoAvailable });
+    const recoilMod = recoilModifier(actor.id, weapon, firePlan.roundsFired);
     if (recoilMod) mods.push(recoilMod);
+    const multiMod = multiTargetModifier(actor.id, weapon, targetId);
+    if (multiMod) mods.push(multiMod);
+    if (ws.isSmartlinked && hasItemSpecialEffect(actor, ITEM_SPECIAL_EFFECTS.smartgunConnection)) {
+        mods.push({
+            id: "special-effect-smartgun-connection",
+            name: localize(CONFIG.SR3E.ITEM_EFFECTS.smartgunConnection),
+            value: -1,
+        });
+    }
 
     let tn = baseTN;
     if (opts.attackerToken && opts.targetToken) {
@@ -75,6 +91,8 @@ export function buildFirearmSetup(
         kind: "firearm",
         title,
         rollState,
+        blockReason: fireBlockReason(actor.id, weapon, ammoAvailable),
+        actionCost: firearmActionKind(ws.mode),
         lockPriority: "advanced",
         selfPublish: true,
         defaultingAttributeKey: resolved?.linkedAttribute ?? null,
@@ -99,7 +117,27 @@ export function buildFirearmSetup(
             };
         },
         commitFn: async (_roll, _actor) => {
-            await onFirearmAttackResolved(actor as never, weapon as never, { mode: ws.mode ?? "semiauto", roundsFired: declaredRounds, attackerTNMod: 0, powerDelta: 0, levelDelta: 0, notes: [] });
+            const plan = planFire(actor.id, weapon, { declaredRounds, ammoAvailable });
+            await onFirearmAttackResolved(actor as never, weapon as never, plan, [actor as never], targetId);
         },
     };
+}
+
+const MODE_ACTIONS_PER_PHASE: Record<string, number> = { manual: 1, semiauto: 2 };
+
+// Single-shot and semi-auto weapons are limited in shots per phase; every
+// ammo-fed mode needs at least one round loaded.
+function fireBlockReason(
+    actorId: string,
+    weapon: { system: Record<string, unknown> },
+    ammoAvailable: number | null,
+): string | undefined {
+    const mode = (weapon.system as WeaponSystem).mode ?? "";
+    if (mode === "energy") return undefined;
+    if (!ammoAvailable || ammoAvailable <= 0) return "No ammunition loaded in this weapon.";
+    const limit = MODE_ACTIONS_PER_PHASE[mode];
+    if (inCombat() && limit !== undefined && priorShotsFired(actorId) >= limit) {
+        return "Shot limit for this fire mode reached this phase.";
+    }
+    return undefined;
 }

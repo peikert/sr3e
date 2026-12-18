@@ -24,18 +24,31 @@ export async function executeResistanceRoll(
     defender: Defender,
     roll: RollSnapshot,
 ): Promise<void> {
-    const build: ResistanceBuild = buildResistance(
-        defender as Parameters<typeof buildResistance>[0],
-        {
-            power: prep.tnBase,
-            damageType: `${prep.stagedStepBeforeResist}${prep.trackKey === "stun" ? "s" : "p"}`,
-            levelDelta: 0, attackTNAdd: 0, resistTNAdd: 0,
-            armorUse: "ballistic" as const,
-            armorMult: { ballistic: 1, impact: 1 },
-            notes: [],
-        },
-        0,
-    );
+    const baseBuild: ResistanceBuild = prep.armor
+        ? {
+            trackKey: prep.trackKey,
+            tnBase: prep.tnBase,
+            tnMods: prep.tnMods,
+            tn: Math.max(2, prep.tnBase + prep.tnMods.reduce((s, m) => s + m.value, 0)),
+            armor: prep.armor,
+            stagedStepBeforeResist: prep.stagedStepBeforeResist,
+            boxesIfUnresisted: prep.boxesIfUnresisted,
+        }
+        : buildResistance(
+            defender as Parameters<typeof buildResistance>[0],
+            {
+                power: prep.tnBase,
+                damageType: `${prep.stagedStepBeforeResist}${prep.trackKey === "stun" ? "stun" : ""}`,
+                levelDelta: 0, attackTNAdd: 0, resistTNAdd: 0,
+                armorUse: "ballistic" as const,
+                armorMult: { ballistic: 1, impact: 1 },
+                notes: [],
+            },
+            0,
+        );
+    // The composer's final TN includes wound penalty and manual modifiers.
+    const rolledTN = Number(roll.options?.targetNumber);
+    const build: ResistanceBuild = rolledTN > 0 ? { ...baseBuild, tn: rolledTN } : baseBuild;
 
     const baseline = captureHealthBaseline(defender as never);
     const flag: ResistanceOutcomeFlag = {

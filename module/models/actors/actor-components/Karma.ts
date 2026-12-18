@@ -15,6 +15,11 @@ type KarmaSchema = {
 export default class KarmaModel extends foundry.abstract.DataModel<
   KarmaSchema
 > {
+  get karmaPoolBar(): { value: number; max: number } {
+    const { karmaPool, karmaPoolCeiling } = this.toObject();
+    return { value: karmaPool.value, max: karmaPoolCeiling };
+  }
+
   static defineSchema(): KarmaSchema {
     return {
       goodKarma: new NumberField({

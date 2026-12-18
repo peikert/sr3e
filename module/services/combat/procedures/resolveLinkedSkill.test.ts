@@ -52,6 +52,23 @@ describe("resolveLinkedSkill", () => {
         const a = actor([skill("s1", 4, [], "quickness")]);
         expect(resolveLinkedSkill(a, "s1")?.linkedAttribute).toBe("quickness");
     });
+
+    it("subtracts reserved sorcery from the base skill and its specializations only", () => {
+        const a = {
+            ...actor([
+                skill("s1", 8, [{ name: "Spellcasting", value: 10 }], "willpower", "active", "Sorcery"),
+                skill("s2", 7),
+            ]),
+            getFlag: () => ({
+                spellDefense: [{ tokenUuid: "token", sorcery: 3, spellPool: 2 }],
+                shielding: null,
+                sorcerySpent: 0,
+            }),
+        };
+        expect(resolveLinkedSkill(a, "s1")?.dice).toBe(5);
+        expect(resolveLinkedSkill(a, "s1::0")?.dice).toBe(7);
+        expect(resolveLinkedSkill(a, "s2")?.dice).toBe(7);
+    });
 });
 
 describe("listDefaultingCandidates", () => {

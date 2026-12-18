@@ -15,6 +15,7 @@ import { getAdeptMagicItem, spendPowerPoints } from "../../services/magic/adeptP
 import { wouldBeLethal } from "../../services/magic/essenceGate";
 import { typekeys } from "../../../types/configuration-keys";
 import { localize } from "../../services/utilities";
+import { openCharacterPrint } from "../../services/printing/characterPrintPreview";
 
 const ESSENCE_COST_TYPES = new Set<string>([typekeys.cyberdeck, typekeys.vehiclecontrolrig, typekeys.augmentation]);
 
@@ -35,6 +36,11 @@ export default class CharacterActorSheet extends SR3EActorBase {
             classes: ["sr3e", "sheet", "actor", "character", "ActorSheetV2"],
             template: null,
             position: { width: 1050, height: 1000 },
+            actions: {
+                printCharacter(this: CharacterActorSheet) {
+                    void openCharacterPrint(this.actorDocument);
+                },
+            },
             window: {
                 resizable: true,
             },
@@ -59,10 +65,51 @@ export default class CharacterActorSheet extends SR3EActorBase {
         this.apps.push(this.#app);
 
         const header = form.querySelector("header.window-header");
+        this._injectPrototypeLabel(header);
         this._injectRollComposer(form, header);
         this._injectEditModeButton(header);
         this._injectFinishCharacterCreationButton(header);
         this._injectCreationManager(windowContent);
+    }
+
+    // A prototype is a compendium actor or one whose token is unlinked (template for NPC tokens).
+    _injectPrototypeLabel(header: Element | null): void {
+        const actor = this.actorDocument;
+        if (!header || actor.isToken) return;
+        if (!actor.pack && actor.prototypeToken?.actorLink) return;
+
+        const label = document.createElement("button");
+        label.type = "button";
+        label.classList.add("sr3e-prototype-label");
+        label.textContent = game.i18n.localize(CONFIG.SR3E.PROTOTYPE.label);
+        label.title = game.i18n.localize(CONFIG.SR3E.PROTOTYPE.revert);
+        label.addEventListener("click", async (event) => {
+            event.preventDefault();
+            if (actor.pack) {
+                ui.notifications?.warn(game.i18n.localize(CONFIG.SR3E.PROTOTYPE.revertCompendium));
+                return;
+            }
+            await actor.update({ "prototypeToken.actorLink": true });
+            label.remove();
+        });
+        header.appendChild(label);
+    }
+
+    protected override _getHeaderControls() {
+        const prototypeLabel = CONFIG.SR3E.PROTOTYPE.label;
+        const localizedPrototypeLabel = game.i18n.localize(prototypeLabel);
+        const label = this.actorDocument.prototypeToken?.actorLink
+            ? "Token"
+            : localizedPrototypeLabel === prototypeLabel ? "Prototype" : localizedPrototypeLabel;
+        const controls = super._getHeaderControls().map((control) =>
+            control.action === "configurePrototypeToken" ? { ...control, label } : control,
+        );
+        controls.push({
+            action: "printCharacter",
+            icon: "fa-solid fa-print",
+            label: "sr3e.print.preview",
+        });
+        return controls;
     }
 
     _injectRollComposer(form: HTMLFormElement, header: Element | null): void {

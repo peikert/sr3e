@@ -6,23 +6,74 @@ export type EssenceCostItem = {
 	type?: string;
 	img?: string;
 	parent?: unknown;
-	system?: { essenceCost?: number };
-	effects: { contents: { flags?: { sr3e?: Record<string, unknown> } }[] };
+	system?: { essenceCost?: number; category?: string };
+	effects: {
+		contents: {
+			flags?: { sr3e?: Record<string, unknown> };
+			changes?: { key: string; type?: string; value: unknown; priority?: number }[];
+			update?: (data: Record<string, unknown>) => Promise<unknown>;
+		}[];
+	};
 	createEmbeddedDocuments: (documentName: string, data: Record<string, unknown>[], options?: Record<string, unknown>) => Promise<unknown>;
 };
 
-// Shared by every "installed hardware costs Essence" item type (VCR,
-// cyberdeck, ...): bakes a permanent -essenceCost ActiveEffect onto the
-// owning character the moment the item is actually embedded on one — not
-// gated on any jacked-in/seated toggle, since Essence cost represents
-// surgically installed cyberware, paid once at installation.
+// Bakes permanent Essence and Bio-Index deductions onto the owning character
+// when an augmentation or installed hardware item is embedded on one.
 export function registerItemEssenceEffectHook(
 	itemType: string,
 	flagKey: string,
 	labelToken: string,
 	fallbackImg: string,
+	getChangeKeys: (document: EssenceCostItem) => string[] = () => [
+		"system.attributes.essence.mod",
+		"system.attributes.essence.bioIndex.mod",
+	],
 ): void {
 	const inFlight = new Set<string>();
+	const essenceChangeKeys = new Set([
+		"system.attributes.essence.mod",
+		"system.attributes.essence.bioIndex",
+		"system.attributes.essence.bioIndex.mod",
+	]);
+
+	Hooks.once("ready", async () => {
+		if ((game.user as any)?.isGM !== true) return;
+
+		for (const actor of game.actors.contents) {
+			for (const item of actor.items.contents) {
+				if (item.type !== itemType) continue;
+				const essenceItem = item as unknown as EssenceCostItem;
+				const effect = essenceItem.effects.contents.find((entry) => entry.flags?.sr3e?.[flagKey]);
+				if (!effect?.changes || !effect.update) continue;
+
+				const essenceCost = Number(essenceItem.system?.essenceCost ?? 0);
+				const expectedChanges = getChangeKeys(essenceItem).map((key) => ({
+					key,
+					type: "add",
+					value: String(-essenceCost),
+					priority: 20,
+				}));
+				const existingEssenceChanges = effect.changes.filter((change) => essenceChangeKeys.has(change.key));
+				const alreadyCurrent =
+					existingEssenceChanges.length === expectedChanges.length &&
+					expectedChanges.every((expected) => existingEssenceChanges.some((change) =>
+						change.key === expected.key &&
+						change.type === expected.type &&
+						String(change.value) === expected.value &&
+						(change.priority ?? 20) === expected.priority
+					));
+				if (alreadyCurrent) continue;
+
+				const retainedChanges = effect.changes.filter((change) => !essenceChangeKeys.has(change.key));
+				try {
+					await effect.update({ changes: [...retainedChanges, ...expectedChanges] });
+				} catch (error) {
+					console.error(`SR3E | Could not recalculate Essence for "${item.name}" on "${actor.name}"`, error);
+					ui.notifications.error(`Could not recalculate Essence for "${item.name}". See the console for details.`);
+				}
+			}
+		}
+	});
 
 	Hooks.on(hooks.createItem, async (document: EssenceCostItem, options: { temporary?: boolean }, userId: string) => {
 		if (document.type !== itemType) return;
@@ -56,14 +107,12 @@ export function registerItemEssenceEffectHook(
 				_id: foundry.utils.randomID(),
 				name: localize(labelToken),
 				img: document.img ?? fallbackImg,
-				changes: [
-					{
-						key: "system.attributes.essence.mod",
-						type: "add",
-						value: String(-essenceCost),
-						priority: 20,
-					},
-				],
+				changes: getChangeKeys(document).map((key) => ({
+					key,
+					type: "add",
+					value: String(-essenceCost),
+					priority: 20,
+				})),
 				duration: {},
 				disabled: false,
 				transfer: true,

@@ -1,5 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildSpellcastingSetup, canStartSpellcasting } from "./spellcastingSetup";
+
+afterEach(() => vi.unstubAllGlobals());
 
 const sorcery = { id: "sorcery", name: "Sorcery", type: "skill", system: { skillType: "active", activeSkill: { value: 6 } } };
 
@@ -46,7 +48,7 @@ function actor(items: any[], flags: any[] = [], createEmbeddedDocuments?: (type:
             contents: items,
             get: (id: string) => items.find(item => item.id === id),
         },
-        getFlag: (_scope: string, _key: string) => flags,
+        getFlag: (_scope: string, key: string): unknown => key === "magicDefense" ? undefined : flags,
         setFlag: async (_scope: string, _key: string, value: unknown) => {
             flags = value as any[];
         },
@@ -63,6 +65,41 @@ describe("buildSpellcastingSetup", () => {
         const setup = buildSpellcastingSetup(actor([sorcery]), spell());
         expect(setup.rollState.dice).toBe(6);
         expect(setup.initialPoolKey).toBe("spell");
+    });
+
+    it("uses Hexerei as the base dice skill in German", () => {
+        const hexerei = { id: "hexerei", name: "Hexerei", type: "skill", system: { skillType: "active", activeSkill: { value: 5 } } };
+        const setup = buildSpellcastingSetup(actor([hexerei]), spell());
+        expect(setup.rollState.dice).toBe(5);
+    });
+
+    it("uses the Spruchzauberei specialization of Hexerei for spells", () => {
+        const hexerei = {
+            id: "hexerei",
+            name: "Hexerei",
+            type: "skill",
+            system: {
+                skillType: "active",
+                activeSkill: {
+                    value: 5,
+                    specializations: [{ name: "Spruchzauberei", value: 7 }],
+                },
+            },
+        };
+        const setup = buildSpellcastingSetup(actor([hexerei]), spell());
+        expect(setup.rollState.dice).toBe(7);
+    });
+
+    it("subtracts reserved sorcery from the casting specialization", () => {
+        const hexerei = {
+            id: "hexerei", name: "Hexerei", type: "skill",
+            system: { skillType: "active", activeSkill: { value: 8, specializations: [{ name: "Spruchzauberei", value: 10 }] } },
+        };
+        const a = actor([hexerei]);
+        a.getFlag = (_scope, key) => key === "magicDefense"
+            ? { spellDefense: [{ tokenUuid: "token", sorcery: 3, spellPool: 2 }], shielding: null, sorcerySpent: 0 }
+            : [];
+        expect(buildSpellcastingSetup(a, spell()).rollState.dice).toBe(7);
     });
 
     it("uses the selected casting skill when the spell has one", () => {
@@ -120,7 +157,15 @@ describe("buildSpellcastingSetup", () => {
         expect((setup.extraOptions?.spell as any).targeting.kind).toBe("elemental");
     });
 
-    it("lists eligible active focus dice as item-backed pool options", () => {
+    it("lists the full eligible focus dice outside combat", () => {
+        const setup = buildSpellcastingSetup(actor([sorcery, focus()]), spell());
+        expect(setup.poolOptions).toEqual([
+            { key: "focus:focus1", itemId: "focus1", label: "Power Focus", available: 3, source: "item" },
+        ]);
+    });
+
+    it("limits focus dice to the unspent amount during combat", () => {
+        vi.stubGlobal("game", { combat: { started: true } });
         const setup = buildSpellcastingSetup(actor([sorcery, focus()]), spell());
         expect(setup.poolOptions).toEqual([
             { key: "focus:focus1", itemId: "focus1", label: "Power Focus", available: 2, source: "item" },
@@ -142,7 +187,7 @@ describe("buildSpellcastingSetup", () => {
         const specificFocus = focus({ focusType: "specificSpell", scope: { spellItemId: "spell1" } });
         const setup = buildSpellcastingSetup(actor([sorcery, specificFocus]), spell());
         expect(setup.poolOptions).toEqual([
-            { key: "focus:focus1", itemId: "focus1", label: "Power Focus", available: 2, source: "item" },
+            { key: "focus:focus1", itemId: "focus1", label: "Power Focus", available: 3, source: "item" },
         ]);
     });
 

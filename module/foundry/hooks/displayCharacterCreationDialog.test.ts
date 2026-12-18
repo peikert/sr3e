@@ -25,9 +25,25 @@ describe("preCreateCharacterActor", () => {
                 get: vi.fn(() => ({ isSelf: true })),
             },
         } as any;
+        (globalThis as any).foundry = {
+            applications: { api: { DialogV2: { wait: vi.fn(async () => null) } } },
+        };
         (globalThis as typeof globalThis & { Hooks: { on: ReturnType<typeof vi.fn> } }).Hooks = {
             on: vi.fn(),
         } as any;
+        (globalThis as any).CONST = { DOCUMENT_OWNERSHIP_LEVELS: { OWNER: 3 } };
+    });
+
+    it("creates ordinary characters with linked prototype tokens", async () => {
+        const { buildCharacterCreateData } = await import("./displayCharacterCreationDialog");
+
+        const createData = buildCharacterCreateData(
+            { type: "character", prototypeToken: { disposition: 1 } },
+            {},
+            "user-1",
+        );
+
+        expect(createData.prototypeToken).toEqual({ disposition: 1, actorLink: true });
     });
 
     it("allows character creation that originates from a compendium pack", async () => {

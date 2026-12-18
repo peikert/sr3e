@@ -1,4 +1,5 @@
 import { requestSellerCreate, requestSellerDelete } from "./sellerMutationRelay";
+import { gadgetQuantity } from "../gadgets/gadgetQuantity";
 
 type TransactionLike = {
     system: { amount: number };
@@ -14,7 +15,8 @@ type ActorLike = {
 type CommodityItem = {
     id?: string;
     name?: string;
-    system: { commodity?: { cost: number; streetIndex: number } };
+    type?: string;
+    system: { commodity?: { cost: number; streetIndex: number }; quantity?: number };
     toObject: () => Record<string, unknown>;
 };
 
@@ -29,7 +31,7 @@ export type PurchaseDetails = {
 
 export function commodityPrice(item: CommodityItem): number {
     const commodity = item.system?.commodity;
-    return commodity ? commodity.cost * commodity.streetIndex : 0;
+    return commodity ? commodity.cost * commodity.streetIndex * gadgetQuantity(item) : 0;
 }
 
 export function hasCommodityComponent(item: CommodityItem | null | undefined): boolean {

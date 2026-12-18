@@ -30,7 +30,11 @@ export const typekeys = Object.freeze({
   vehiclecontrolrig: "vehiclecontrolrig",
   cyberdeck: "cyberdeck",
   matrixprogram: "matrixprogram",
+  matrixhost: "matrixhost",
   adeptpower: "adeptpower",
+  creaturepower: "creaturepower",
+  metamagic: "metamagic",
+  metamagical_technique: "metamagical_technique",
   augmentation: "augmentation",
 } as const);
 

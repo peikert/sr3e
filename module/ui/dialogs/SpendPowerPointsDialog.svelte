@@ -19,9 +19,9 @@ function confirm() {
 </script>
 
 <div class="form-group">
-    <label>{localize(CONFIG.SR3E.ADEPT_POWER.powerPointsAvailable)}</label>
+    <label for="spend-pp-qty">{localize(CONFIG.SR3E.ADEPT_POWER.powerPointsAvailable)}</label>
     <div class="form-fields">
-        <input type="number" min="0" max={powerPointsAvailable} bind:value={quantity} />
+        <input id="spend-pp-qty" type="number" min="0" max={powerPointsAvailable} bind:value={quantity} />
     </div>
 </div>
 <p class="hint">{quantity} / {powerPointsAvailable}</p>

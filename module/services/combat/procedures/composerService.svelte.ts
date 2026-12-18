@@ -9,8 +9,7 @@ export type ComposerContext = {
 
 class ComposerStateImpl {
     isOpen = $state(false);
-    selectedPoolKey = $state<string | null>(null);
-    poolAvailable = $state(0);
+    selectedPoolKeys = $state<string[]>([]);
     selectedFocusKey = $state<string | null>(null);
     focusAvailable = $state(0);
     focusOptions = $state<{ key: string; label: string; available: number }[]>([]);
@@ -32,7 +31,17 @@ export function getComposerState(actorId: string): ComposerStateImpl {
 }
 
 export function clearComposerState(actorId: string): void {
-    stateMap.delete(actorId);
+    // Reset in place: other components (DicePools, Matrix) hold a reference
+    // to this instance, so deleting it would orphan them from a remounted composer.
+    const state = stateMap.get(actorId);
+    if (!state) return;
+    state.isOpen = false;
+    state.selectedPoolKeys = [];
+    state.selectedFocusKey = null;
+    state.focusAvailable = 0;
+    state.focusOptions = [];
+    state.poolAvailableOverrides = null;
+    state.programModifiers = [];
 }
 
 export function toggleComposerProgramModifier(actorId: string, modifier: Modifier): void {
@@ -47,6 +56,10 @@ export function toggleComposerProgramModifier(actorId: string, modifier: Modifie
 // open the composer on a specific actor's sheet without going through Svelte context.
 const registry = new Map<string, (setup: ProcedureSetup) => void>();
 let fallbackOpenFn: ((setup: ProcedureSetup) => void) | null = null;
+
+export function hasComposerForActor(actorId: string): boolean {
+    return registry.has(actorId);
+}
 
 // Setups queued before the actor's sheet has mounted — consumed on registerComposerForActor.
 const deferredSetups = new Map<string, ProcedureSetup>();

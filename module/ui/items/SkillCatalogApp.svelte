@@ -8,7 +8,7 @@ import {
    type SkillCategory,
 } from "../../services/skills/skillCatalog";
 import { importSkillRows } from "../../services/skills/skillCatalogTsv";
-import { escapeHtml } from "../../services/items/itemProvenance";
+import { escapeHtml } from "../../services/utilities";
 import { localize } from "../../services/utilities";
 
 let rev = $state(0);

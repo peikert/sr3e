@@ -30,7 +30,7 @@ describe("planFire", () => {
         expect(p.attackerTNMod).toBe(0);
     });
     it("recoil on second semiauto shot", () => {
-        bumpOOCShots("test", 1);
+        bumpOOCShots("test", 1, 0);
         const p = planFire("test", weapon(), { declaredRounds: 1 });
         expect(p.attackerTNMod).toBe(1);
     });
@@ -67,6 +67,6 @@ describe("onFirearmAttackResolved", () => {
         await onFirearmAttackResolved(a as never, w as never, plan);
         // recoil tracker bumped — next planFire sees prior shots
         const p = planFire("test", weapon("burst"), { declaredRounds: 3 });
-        expect(p.attackerTNMod).toBe(6); // priorShots=3, burst: 3+3=6
+        expect(p.attackerTNMod).toBe(5); // prior recoil 3 (3 rounds) + burst 2
     });
 });

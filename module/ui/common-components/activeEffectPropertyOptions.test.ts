@@ -1,15 +1,15 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { activeEffectPropertyOptions } from "./activeEffectPropertyOptions";
 
 beforeEach(() => {
     (globalThis as Record<string, unknown>).game = {
         i18n: {
-            localize: (key: string) => ({ "sr3e.attributes.body": "Body", "sr3e.movement.walking": "Walking", "sr3e.dicePools.combat": "Combat Pool" } as Record<string, string>)[key] ?? key,
+            localize: (key: string) => ({ "sr3e.attributes.body": "Body", "sr3e.attributes.bioIndex": "Bio Index", "sr3e.movement.walking": "Walking", "sr3e.dicePools.combat": "Combat Pool" } as Record<string, string>)[key] ?? key,
         },
     };
     (globalThis as Record<string, unknown>).CONFIG = {
         SR3E: {
-            ATTRIBUTES: { body: "sr3e.attributes.body", currentSpeed: undefined },
+            ATTRIBUTES: { body: "sr3e.attributes.body", bioIndex: "sr3e.attributes.bioIndex", currentSpeed: undefined },
             MOVEMENT: { walking: "sr3e.movement.walking" },
             DICE_POOLS: { combat: "sr3e.dicePools.combat" },
         },
@@ -72,5 +72,24 @@ describe("activeEffectPropertyOptions — mod path labels", () => {
         });
         expect(options[0]?.label).not.toContain(".");
         expect(options[0]?.label).not.toContain("system");
+    });
+
+    it("includes the character Bio Index even though it has no .mod field", () => {
+        CONFIG.Actor.dataModels.character = class {
+            toObject() {
+                return { attributes: { essence: { value: 6, mod: 0, bioIndex: { value: 9, mod: 0 } } } };
+            }
+        } as never;
+
+        const options = activeEffectPropertyOptions({
+            document: doc(),
+            activeEffect: effect(),
+            target: "character",
+        });
+
+        expect(options).toContainEqual(expect.objectContaining({
+            value: "system.attributes.essence.bioIndex.mod",
+            label: "Bio Index",
+        }));
     });
 });

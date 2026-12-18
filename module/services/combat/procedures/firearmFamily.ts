@@ -1,6 +1,6 @@
 import { buildDamagePacket } from "../damagePacket";
 import { buildResistance } from "../resistanceEngine";
-import { recoilModifier, bumpPhaseShots, bumpOOCShots, inCombat } from "../recoilTracker";
+import { recoilModifier, ownRecoilPoints, bumpPhaseShots, bumpOOCShots, noteTarget, inCombat } from "../recoilTracker";
 import { resolveRange } from "../rangeService";
 import { getAttachedAmmo, consume, ammoDirectives } from "./ammoService";
 import type { DamagePacket, AttackPlan } from "../damagePacket";
@@ -26,6 +26,7 @@ export type FirearmPlan = {
     powerDelta: number;
     levelDelta: number;
     notes: string[];
+    recoilPoints?: number;
 };
 
 type PlanOpts = {
@@ -33,6 +34,17 @@ type PlanOpts = {
     declaredRounds?: number;
     ammoAvailable?: number | null;
 };
+
+// Burst: +3 power / +1 level, short burst (2 rounds): +2 / +0.
+// Full-auto: +1 power per round, +1 level per 3 rounds.
+function modeDamageDeltas(mode: FireMode, rounds: number): { powerDelta: number; levelDelta: number } {
+    if (mode === "burst") {
+        if (rounds >= 3) return { powerDelta: 3, levelDelta: 1 };
+        if (rounds === 2) return { powerDelta: 2, levelDelta: 0 };
+    }
+    if (mode === "fullauto") return { powerDelta: rounds, levelDelta: Math.floor(rounds / 3) };
+    return { powerDelta: 0, levelDelta: 0 };
+}
 
 export function planFire(
     actorId: string,
@@ -45,15 +57,18 @@ export function planFire(
     const ammoAvailable = opts.ammoAvailable ?? null;
 
     let roundsFired = declaredRounds;
-    if (ammoAvailable !== null) roundsFired = Math.min(roundsFired, ammoAvailable);
+    if (ammoAvailable !== null) roundsFired = Math.max(0, Math.min(roundsFired, ammoAvailable));
 
     const recoilMod = recoilModifier(actorId, weapon, roundsFired);
     const attackerTNMod = recoilMod?.value ?? 0;
+    const recoilPoints = ownRecoilPoints(actorId, weapon, roundsFired);
+    const { powerDelta, levelDelta } = modeDamageDeltas(mode, roundsFired);
 
     const notes: string[] = [];
     if (attackerTNMod > 0) notes.push(`recoil +${attackerTNMod}`);
+    if (roundsFired < declaredRounds) notes.push(`short burst (${roundsFired} rounds)`);
 
-    return { mode, roundsFired, attackerTNMod, powerDelta: 0, levelDelta: 0, notes };
+    return { mode, roundsFired, attackerTNMod, powerDelta, levelDelta, notes, recoilPoints };
 }
 
 type BeginAttackOpts = {
@@ -121,11 +136,14 @@ export async function onFirearmAttackResolved(
     // shooting character — defaults to just the acting actor for the
     // personal-weapon path, where ammo always lives on the same actor.
     ammoActors: Parameters<typeof getAttachedAmmo>[0][] = [actor],
+    targetId?: string | null,
 ): Promise<void> {
     await consume(ammoActors, weapon, plan.roundsFired);
+    const recoil = plan.recoilPoints ?? plan.roundsFired;
     if (inCombat()) {
-        bumpPhaseShots(actor.id, plan.roundsFired);
+        bumpPhaseShots(actor.id, plan.roundsFired, recoil);
     } else {
-        bumpOOCShots(actor.id, plan.roundsFired);
+        bumpOOCShots(actor.id, plan.roundsFired, recoil);
     }
+    noteTarget(actor.id, targetId);
 }

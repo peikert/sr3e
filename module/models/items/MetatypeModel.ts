@@ -60,6 +60,25 @@ export default class MetatypeModel extends foundry.abstract.TypeDataModel<
           integer: true,
         }),
       }),
+      attributeModifiers: new SchemaField(
+        Object.fromEntries(
+          ["strength", "quickness", "body", "charisma", "intelligence", "willpower"].map(
+            (k) => [k, new NumberField({ required: true, initial: 0, integer: true })],
+          ),
+        ) as AttributeLimitsSchema,
+      ),
+      vision: new SchemaField({
+        lowLight: new BooleanField({ required: true, initial: false }),
+        thermographic: new BooleanField({ required: true, initial: false }),
+      }),
+      dermalArmor: new SchemaField({
+        ballistic: new NumberField({ required: true, initial: 0, integer: true }),
+        impact: new NumberField({ required: true, initial: 0, integer: true }),
+      }),
+      reach: new SchemaField({
+        armed: new NumberField({ required: true, initial: 0, integer: true }),
+        unarmed: new NumberField({ required: true, initial: 0, integer: true }),
+      }),
       karma: new SchemaField({
         factor: new NumberField({
           required: true,
@@ -106,6 +125,10 @@ type MetatypeSchema = {
     weight: SchemaField<RangeSchema>;
   }>;
   attributeLimits: SchemaField<AttributeLimitsSchema>;
+  attributeModifiers: SchemaField<AttributeLimitsSchema>;
+  vision: SchemaField<{ lowLight: BooleanField; thermographic: BooleanField }>;
+  dermalArmor: SchemaField<{ ballistic: NumberField; impact: NumberField }>;
+  reach: SchemaField<{ armed: NumberField; unarmed: NumberField }>;
   karma: SchemaField<{ factor: NumberField }>;
   movement: SchemaField<{ factor: NumberField }>;
   priority: StringField;

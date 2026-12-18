@@ -6,6 +6,7 @@ import ModifiableNumberModel from "./item-components/ModifiableNumber";
 
 type WeaponSchema = {
   mode: StringField;
+  fireModes: ArrayField<StringField>;
   ammunitionClass: StringField;
   damage: EmbeddedDataField<typeof ModifiableNumberModel>;
   damageType: StringField;
@@ -31,6 +32,9 @@ export default class WeaponModel extends foundry.abstract.TypeDataModel<WeaponSc
       mode: new StringField({
         required: true,
         initial: "",
+      }),
+      fireModes: new ArrayField(new StringField(), {
+        initial: [],
       }),
       ammunitionClass: new StringField({
         required: true,

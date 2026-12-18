@@ -1,6 +1,7 @@
 import type { Modifier } from "./modifierList";
 import { sumMods } from "./modifierList";
 import { resolveSubSchema, type SkillSystem } from "./procedures/resolveLinkedSkill";
+import { availableSorceryDice } from "../spells/magicDefenseAccess";
 
 export type DefaultingMode = "attribute" | "skill" | "specialization" | "none";
 
@@ -24,10 +25,10 @@ function attributeRating(actor: { system: Record<string, unknown> }, key: string
 }
 
 export function computeDefaulting(
-    skill: { system: Record<string, unknown> } | null,
+    skill: { system: Record<string, unknown>; type?: string; name?: string } | null,
     specIndex: number | null,
     linkedAttributeKey: string | null,
-    caller: { system: Record<string, unknown> },
+    caller: { system: Record<string, unknown>; getFlag?: (scope: string, key: string) => unknown },
     baseTN: number,
     nonDefaultingMods: Modifier[],
 ): DefaultingResult {
@@ -59,7 +60,7 @@ export function computeDefaulting(
         const cap = Math.floor(baseRating / 2);
         return {
             mode: "specialization",
-            dice: specRating,
+            dice: availableSorceryDice(caller, { type: skill.type ?? "", name: skill.name }, specRating),
             mods: [
                 { name: "defaulting-spec", value: 3, poolCap: cap },
             ],
@@ -70,7 +71,7 @@ export function computeDefaulting(
     const cap = Math.floor(rating / 2);
     return {
         mode: "skill",
-        dice: rating,
+        dice: availableSorceryDice(caller, { type: skill.type ?? "", name: skill.name }, rating),
         mods: [
             { name: "defaulting-skill", value: 2, poolCap: cap },
         ],

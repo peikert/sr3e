@@ -25,34 +25,34 @@ describe("recoilModifier — semiauto (OOC context)", () => {
         expect(recoilModifier("test", weapon("semiauto"), 1)).toBeNull();
     });
     it("second shot +1", () => {
-        bumpOOCShots("test", 1);
+        bumpOOCShots("test", 1, 0);
         expect(recoilModifier("test", weapon("semiauto"), 1)?.value).toBe(1);
     });
 });
 
 describe("recoilModifier — burst (OOC context)", () => {
-    it("first burst +3", () => {
-        expect(recoilModifier("test", weapon("burst"), 3)?.value).toBe(3);
+    it("first burst +2", () => {
+        expect(recoilModifier("test", weapon("burst"), 3)?.value).toBe(2);
     });
-    it("second burst cumulative: prior=3, penalty=6", () => {
-        bumpOOCShots("test", 3);
-        expect(recoilModifier("test", weapon("burst"), 3)?.value).toBe(6);
+    it("second burst cumulative +4", () => {
+        bumpOOCShots("test", 3, 2);
+        expect(recoilModifier("test", weapon("burst"), 3)?.value).toBe(4);
     });
-    it("short burst (2 rounds) → +2", () => {
-        expect(recoilModifier("test", weapon("burst"), 2)?.value).toBe(2);
+    it("short burst (2 rounds) → +1", () => {
+        expect(recoilModifier("test", weapon("burst"), 2)?.value).toBe(1);
     });
 });
 
 describe("recoilModifier — fullauto (OOC context)", () => {
-    it("6 prior rounds → +6", () => {
+    it("6 prior rounds + 4 own → +10", () => {
         bumpOOCShots("test", 6);
-        expect(recoilModifier("test", weapon("fullauto"), 4)?.value).toBe(6);
+        expect(recoilModifier("test", weapon("fullauto"), 4)?.value).toBe(10);
     });
 });
 
 describe("recoilModifier — heavy weapon doubling", () => {
     it("burst heavy = ×2", () => {
-        expect(recoilModifier("test", weapon("burst", "heavy"), 3)?.value).toBe(6);
+        expect(recoilModifier("test", weapon("burst", "heavy"), 3)?.value).toBe(4);
     });
 });
 

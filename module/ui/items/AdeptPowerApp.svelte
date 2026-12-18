@@ -9,6 +9,7 @@ import ActiveEffectsViewer from "../common-components/ActiveEffectsViewer.svelte
 import LabeledBoolean from "./LabeledBoolean.svelte";
 import LabeledNumberInput from "./LabeledNumberInput.svelte";
 import LabeledDropdown from "./LabeledDropdown.svelte";
+import SpecialEffectsEditor from "./SpecialEffectsEditor.svelte";
 
 type TnModifier = { targetKind: "skill" | "attribute"; targetId: string; modifier: number };
 
@@ -24,6 +25,22 @@ let name = $state(item.name as string);
 let isActive = $state(Boolean(system.isActive));
 let hasDrain = $state(Boolean(system.hasDrain));
 let tnModifiers = $state<TnModifier[]>([...(system.tnModifiers ?? [])]);
+let skillDiceBonuses = $state<{ targetId: string; dice: number }[]>([...(system.skillDiceBonuses ?? [])]);
+
+function addSkillDiceBonus() {
+    skillDiceBonuses = [...skillDiceBonuses, { targetId: "", dice: 1 }];
+    item.update({ "system.skillDiceBonuses": skillDiceBonuses }, { render: false });
+}
+
+function updateSkillDiceBonus(index: number, patch: Partial<{ targetId: string; dice: number }>) {
+    skillDiceBonuses = skillDiceBonuses.map((row, i) => (i === index ? { ...row, ...patch } : row));
+    item.update({ "system.skillDiceBonuses": skillDiceBonuses }, { render: false });
+}
+
+function removeSkillDiceBonus(index: number) {
+    skillDiceBonuses = skillDiceBonuses.filter((_, i) => i !== index);
+    item.update({ "system.skillDiceBonuses": skillDiceBonuses }, { render: false });
+}
 
 function skillOptions(): { value: string; label: string }[] {
     const parent = (item as any).parent;
@@ -65,6 +82,8 @@ function removeTnModifier(index: number) {
 </script>
 
 <ItemSheetWrapper csslayout="triple">
+    <SpecialEffectsEditor item={item} label={localize(CONFIG.SR3E.ITEM_EFFECTS.specialEffects)} />
+
     <ItemSheetComponent>
         <Image entity={item} />
         <div class="large-input-wrapper">
@@ -118,6 +137,31 @@ function removeTnModifier(index: number) {
                     onchange={(e) => updateTnModifier(i, { modifier: Number((e.target as HTMLInputElement).value) })}
                 />
                 <button type="button" class="sr3e-toolbar-button fa-solid fa-trash-can" aria-label={localize(CONFIG.SR3E.ADEPT_POWER.removeRow)} onclick={() => removeTnModifier(i)}></button>
+            </div>
+        {/each}
+    </ItemSheetComponent>
+
+    <ItemSheetComponent>
+        <div class="adeptpower-list-header">
+            <h3>{localize(CONFIG.SR3E.ADEPT_POWER.skillDiceBonuses)}</h3>
+            <button type="button" class="sr3e-toolbar-button fa-solid fa-plus" aria-label={localize(CONFIG.SR3E.ADEPT_POWER.addRow)} onclick={addSkillDiceBonus}></button>
+        </div>
+        {#each skillDiceBonuses as row, i}
+            <div class="adeptpower-list-row">
+                <LabeledDropdown
+                    key={`diceTargetId-${i}`}
+                    label={localize(CONFIG.SR3E.ADEPT_POWER.skill)}
+                    value={row.targetId}
+                    options={skillOptions()}
+                    onUpdate={(val) => updateSkillDiceBonus(i, { targetId: val })}
+                />
+                <input
+                    type="number"
+                    min="0"
+                    value={row.dice}
+                    onchange={(e) => updateSkillDiceBonus(i, { dice: Math.max(0, Number((e.target as HTMLInputElement).value)) })}
+                />
+                <button type="button" class="sr3e-toolbar-button fa-solid fa-trash-can" aria-label={localize(CONFIG.SR3E.ADEPT_POWER.removeRow)} onclick={() => removeSkillDiceBonus(i)}></button>
             </div>
         {/each}
     </ItemSheetComponent>

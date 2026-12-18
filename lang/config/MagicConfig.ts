@@ -48,5 +48,6 @@ export const ADEPT_POWER_KEYS = [
   "adeptpower", "isActive", "hasDrain", "powerPointCost", "rating",
   "tnModifiers", "addRow", "removeRow",
   "targetKind", "targetId", "modifier", "skill", "attribute", "passive",
+  "specialEffects", "skillDiceBonuses",
   "buyPowerPoints", "spendPowerPoints", "powerPointsAvailable",
 ] as const;

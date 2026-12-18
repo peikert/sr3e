@@ -28,6 +28,67 @@
 	}
 }
 
+.npc-scene {
+	&__table-wrap {
+		overflow-x: auto;
+	}
+
+	&__table {
+		width: 100%;
+		border-collapse: collapse;
+
+		th, td {
+			padding: 0.3rem;
+			text-align: left;
+			vertical-align: top;
+		}
+
+		input[type="number"] {
+			width: 4.5rem;
+		}
+	}
+
+	&__identity, &__active-statuses span {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+	}
+
+	&__identity img {
+		width: 2rem;
+		height: 2rem;
+		object-fit: contain;
+	}
+
+	&__identity button.npc-scene__ping {
+		flex: 0 0 auto;
+		width: 2rem;
+		padding: 0;
+	}
+
+	&__active-statuses, &__statuses {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem;
+	}
+
+	&__active-statuses img, &__statuses img {
+		width: 1.25rem;
+		height: 1.25rem;
+		object-fit: contain;
+	}
+
+	&__statuses button {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+		width: auto;
+		&.active {
+			outline: 2px solid var(--highlight-color-primary);
+		}
+	}
+}
+
 .time-manager {
 	display: flex;
 	flex-direction: column;

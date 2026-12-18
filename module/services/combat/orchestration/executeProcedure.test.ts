@@ -33,6 +33,22 @@ describe("executeProcedure", () => {
         const result = await executeProcedure(setup(), actor());
         expect(result.succeeded).toBe(true);
     });
+
+    it("applies shielding to the attacking spell's target number", async () => {
+        const protector = {
+            system: { attributes: { initiationGrade: { total: 3 } } },
+            getFlag: () => ({ spellDefense: null, shielding: { tokenUuids: ["Scene.s.Token.t"], sorcery: 2, spellPool: 2 }, sorcerySpent: 0 }),
+        };
+        const actors = Object.assign([protector], { get: () => undefined });
+        vi.stubGlobal("game", { actors });
+        const commit = vi.fn().mockResolvedValue(undefined);
+        const result = await executeProcedure(setup({ kind: "spellcasting", commitFn: commit }), actor(), {
+            targets: [{ id: "t", scene: { id: "s" } }],
+        });
+        expect(result.succeeded).toBe(true);
+        expect(commit.mock.calls[0]?.[0]?.options.targetNumber).toBe(7);
+        vi.unstubAllGlobals();
+    });
     it("calls commitFn", async () => {
         const fn = vi.fn().mockResolvedValue(undefined);
         await executeProcedure(setup({ commitFn: fn }), actor());

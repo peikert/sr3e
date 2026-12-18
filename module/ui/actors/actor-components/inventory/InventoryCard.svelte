@@ -18,7 +18,6 @@ import FocusComponent from "./components/FocusComponent.svelte";
 import GadgetComponent from "./components/GadgetComponent.svelte";
 import AdeptPowerComponent from "./components/AdeptPowerComponent.svelte";
 import AugmentationComponent from "./components/AugmentationComponent.svelte";
-import ItemProvenanceBadge from "../ItemProvenanceBadge.svelte";
 
 const FIREARM_MODES = new Set(["manual", "semiauto", "burst", "fullauto", "energy"]);
 const MELEE_MODES = new Set(["blade", "blunt"]);
@@ -178,7 +177,6 @@ function onDrainClick() {
         <div class="asset-card-row">
             <div class="asset-card-column">
                 <h3 class="no-margin uppercase">{$nameStore}</h3>
-                <ItemProvenanceBadge {item} />
 
                 {#if linkedSkillName}
                     <h3 class="no-margin uppercase">

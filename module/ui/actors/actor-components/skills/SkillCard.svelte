@@ -10,7 +10,7 @@ import { submitContestResponse } from "../../../../services/combat/engine/contes
 import type { RollSnapshot } from "../../../../services/combat/engine/types";
 import type { ProcedureSetup } from "../../../../services/combat/procedures/simpleSetups";
 import { skillCatalogUuid } from "../../../../services/skills/skillCatalog";
-import ItemProvenanceBadge from "../ItemProvenanceBadge.svelte";
+import { languageReadWriteRating } from "../../../../services/skills/languageReadWrite";
 
 interface Props {
    actor: Actor;
@@ -49,7 +49,7 @@ onDestroy(() => {
 });
 
 function openSkillEditor(): void {
-   if (!$isEditMode && !$isCharacterCreation) return;
+   if (!$isEditMode && !$isCharacterCreation && !$isShoppingState) return;
    SkillEditorApp.launch(actor, item, category);
 }
 function asResponseSetup(base: ProcedureSetup, contestId: string): ProcedureSetup {
@@ -89,7 +89,6 @@ function capitalize(s: string): string {
 const skillSystem = (item.system as Record<string, any>)?.[skillKey] ?? {};
 const linkedAttrName = capitalize(skillSystem.linkedAttribute ?? "");
 const description = (item.system as Record<string, any>)?.description ?? "";
-const languageReadWrite = (item.system as Record<string, any>)?.languageSkill?.readwrite?.value ?? 0;
 
 const catalogSpecializationChoices = $derived(
    skillCatalogUuid(item)
@@ -131,7 +130,7 @@ function addCatalogSpecialization(): void {
          </button>
       </td>
       {#if category === "language"}
-         <td>{languageReadWrite}</td>
+         <td>{readWriteStore ? languageReadWriteRating($valueStore, $readWriteStore) : 0}</td>
       {/if}
 
       <td class="skill-table-specializations">
@@ -172,7 +171,7 @@ function addCatalogSpecialization(): void {
             aria-label="Edit skill"
             title="Edit skill"
             onclick={openSkillEditor}
-            disabled={!$isEditMode && !$isCharacterCreation}
+            disabled={!$isEditMode && !$isCharacterCreation && !$isShoppingState}
          >
             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i>
          </button>
@@ -192,7 +191,6 @@ function addCatalogSpecialization(): void {
       <div class="skill-card">
          <div class="skill-background-layer"></div>
          <h6 class="no-margin skill-name" title={item.name}>{item.name}</h6>
-         <ItemProvenanceBadge {item} />
          <h5 class="no-margin">({linkedAttrName})</h5>
          <div class="skill-main-container">
             <h1 class="skill-value">{$valueStore}</h1>
@@ -200,7 +198,7 @@ function addCatalogSpecialization(): void {
          {#if category === "language" && readWriteStore}
             <div class="skill-readwrite-field">
                <span>R&amp;W</span>
-               <strong>{$readWriteStore}</strong>
+               <strong>{languageReadWriteRating($valueStore, $readWriteStore)}</strong>
             </div>
          {/if}
          {#if $specializationsStore.length > 0}
@@ -219,7 +217,6 @@ function addCatalogSpecialization(): void {
       <div class="skill-card">
          <div class="skill-background-layer"></div>
          <h6 class="no-margin skill-name" title={item.name}>{item.name}</h6>
-         <ItemProvenanceBadge {item} />
          <h5 class="no-margin">({linkedAttrName})</h5>
          <div
             class="skill-main-container button"
@@ -234,7 +231,7 @@ function addCatalogSpecialization(): void {
          {#if category === "language" && readWriteStore}
             <div class="skill-readwrite-field">
                <span>R&amp;W</span>
-               <strong>{$readWriteStore}</strong>
+               <strong>{languageReadWriteRating($valueStore, $readWriteStore)}</strong>
             </div>
          {/if}
 

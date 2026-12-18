@@ -2,7 +2,8 @@
 import { onDestroy, untrack } from "svelte";
 import { localize } from "../../../services/utilities";
 import { getComposerState, toggleComposerProgramModifier } from "../../../services/combat/procedures/composerService.svelte";
-import { totalNumber } from "../../../models/common/modifiableNumber";
+import { programTargetNumberModifier } from "../../../services/matrix/programModifier";
+import { matrixUtilityMetadata } from "../../../services/matrix/matrixUtilityMetadata";
 
 const p = $props<{ actor: any; program: any }>();
 const composerState = untrack(() => getComposerState(p.actor.id));
@@ -24,7 +25,12 @@ onDestroy(() => Hooks.off("updateItem", updateHookId));
 
 const modifierId = $derived(`program-${p.program.id}`);
 const programName = $derived.by(() => { void version; return p.program.name as string; });
-const tnModifier = $derived.by(() => { void version; return totalNumber(p.program.system?.tnModifier); });
+const tnModifier = $derived.by(() => { void version; return programTargetNumberModifier(p.program.system?.tnModifier); });
+const hasManualModifier = $derived.by(() => {
+    void version;
+    return Boolean(p.program.system?.utilityType) || !matrixUtilityMetadata(p.program);
+});
+const size = $derived.by(() => { void version; return p.program.system?.size ?? 0; });
 const isSelected = $derived(composerState.programModifiers.some((m) => m.id === modifierId));
 
 function onModifierClick(): void {
@@ -48,16 +54,10 @@ async function onTrashClick(): Promise<void> {
 }
 </script>
 
-<!-- svelte-ignore a11y_unknown_aria_attribute -->
-<div class="asset-card matrix-program-card" role="presentation" aria-role="presentation">
-    <div class="asset-background-layer"></div>
-    <div class="image-mask">
-        <img src={p.program.img} role="presentation" alt={programName} />
-    </div>
-
-    <div class="asset-card-column">
-        <h3 class="no-margin uppercase">{programName}</h3>
-        <div class="asset-card-row">
+<tr>
+    <th scope="row">{programName}</th>
+    <td>
+        {#if hasManualModifier}
             <button
                 type="button"
                 class="attribute-value button matrix-program-mod"
@@ -67,6 +67,13 @@ async function onTrashClick(): Promise<void> {
             >
                 {tnModifier > 0 ? `+${tnModifier}` : tnModifier}
             </button>
+        {:else}
+            <span title={localize(p.program.system?.isSleaze ? "sr3e.matrixProgram.sleazeHint" : "sr3e.matrixProgram.additionalUtilityHint")}>{tnModifier}</span>
+        {/if}
+    </td>
+    <td>{size} Mp</td>
+    <td>
+        <div class="matrix-table-actions">
             <button
                 type="button"
                 class="sr3e-toolbar-button fa-solid fa-pencil"
@@ -80,5 +87,5 @@ async function onTrashClick(): Promise<void> {
                 onclick={onTrashClick}
             ></button>
         </div>
-    </div>
-</div>
+    </td>
+</tr>

@@ -6,6 +6,8 @@ import { executeAdvancedFlow } from "./advancedFlow";
 import { executeContestedFlow } from "./contestedFlow";
 import { openComposer } from "../procedures/composerService";
 import { buildSpellDrainSetup, isSpellcastingSetup } from "../../spells/spellDrain";
+import { consumeActionForActor } from "../actionEconomy";
+import { shieldingTargetNumberModifier } from "../../spells/shieldingTargets";
 import type { ProcedureSetup } from "../procedures/simpleSetups";
 import type { RollState } from "../diceFormula";
 
@@ -61,7 +63,17 @@ export async function executeProcedure(
     }
 
     try {
-        const state = opts.rollState ?? setup.rollState;
+        let state = opts.rollState ?? setup.rollState;
+        const targets = opts.targets ?? [];
+        if (setup.kind === "spellcasting" && targets.length > 0) {
+            const bonuses = targets.map(shieldingTargetNumberModifier);
+            if (bonuses.every(bonus => bonus === bonuses[0])) {
+                if (bonuses[0]) state = { ...state, modifiers: [...state.modifiers, { id: "shielding", name: "Abschirmung", value: bonuses[0] }] };
+            } else if (!setup.defenseHint) {
+                ui.notifications.warn("Ziele mit unterschiedlichen Abschirmungsaufschlägen müssen derzeit einzeln verzaubert werden.");
+                return { succeeded: false, reason: "different-shielding-modifiers" };
+            }
+        }
         const pool = computePool(state);
 
         const roll = setup.openRoll
@@ -72,7 +84,7 @@ export async function executeProcedure(
         const isContested = !!setup.defenseHint && (opts.targets?.length ?? 0) > 0;
 
         if (isContested) {
-            await executeContestedFlow(setup, state, roll, actor, opts.targets ?? []);
+            await executeContestedFlow(setup, state, roll, actor, targets);
         } else if (opts.advanced && !setup.openTest) {
             await executeAdvancedFlow(setup, state, roll, actor, { poolKey: opts.poolKey });
         } else {
@@ -82,6 +94,8 @@ export async function executeProcedure(
         if (isSpellcastingSetup(setup)) {
             openComposer(buildSpellDrainSetup(actor as never, setup.extraOptions!.spell as never), actor);
         }
+
+        if (setup.actionCost) await consumeActionForActor(actor.id, setup.actionCost);
 
         return { succeeded: true };
     } finally {

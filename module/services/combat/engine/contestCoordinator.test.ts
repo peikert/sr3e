@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
     waitForResponse, deliverResponse, expireContest,
     countSuccesses, computeNetSuccesses, computeSignedNetSuccesses, submitContestResponse, _resetForTest,
-    canCurrentUserActFor, isActorLockedForCurrentUser,
+    canCurrentUserActFor, isActorLockedForCurrentUser, withGMActorControl,
     waitForBothDone, resolveBothDone, signalContestBothDone,
 } from "./contestCoordinator";
 import type { RollSnapshot } from "./types";
@@ -161,6 +161,22 @@ describe("canCurrentUserActFor / isActorLockedForCurrentUser", () => {
 
         expect(canCurrentUserActFor(actor as never)).toBe(false);
         expect(isActorLockedForCurrentUser("a1")).toBe(true);
+    });
+
+    it("allows a GM to temporarily act for a player-controlled actor", async () => {
+        const actor = { id: "a1", ownership: { player1: 3 } };
+        setGame("gm1", true, [
+            { id: "gm1", isGM: true, active: true },
+            { id: "player1", isGM: false, active: true },
+        ], { a1: actor });
+
+        expect(canCurrentUserActFor(actor as never)).toBe(false);
+        await withGMActorControl(["a1"], async () => {
+            expect(canCurrentUserActFor(actor as never)).toBe(true);
+            await Promise.resolve();
+            expect(canCurrentUserActFor(actor as never)).toBe(true);
+        });
+        expect(canCurrentUserActFor(actor as never)).toBe(false);
     });
 
     it("a GM regains control once the player goes offline", () => {

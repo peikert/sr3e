@@ -1,4 +1,4 @@
-@use "./sheetcard.scss";
+﻿@use "./sheetcard.scss";
 @use "./statcard.scss";
 @use "./items/item-sheet.scss";
 @use "./common-components/toggle.scss";
@@ -13,10 +13,12 @@
 @use "./actor/components/inventory.scss";
 @use "./actor/components/garage.scss";
 @use "./actor/components/matrix.scss";
+@use "./actor/loot.scss";
 @use "./injections/neonname.scss";
 @use "./injections/newsfeed.scss";
 
-form.application.sheet.sr3e.character {
+form.application.sheet.sr3e.character,
+form.application.sheet.sr3e.mechanical {
    background: transparent !important;
    overflow: hidden;
    height: 100%;
@@ -39,21 +41,26 @@ form.application.sheet.sr3e.character {
    }
 }
 
-form.application.sheet.sr3e.mechanical {
-   background: none;
-   overflow: visible;
-   max-height: 0rem;
-
-   section.window-content {
-      overflow: visible;
-
-      .packery-packery-grid {
-         overflow: visible;
-      }
-   }
+.application.sr3e.matrix-host-manager .window-content,
+.application.sr3e.matrix-run-monitor .window-content {
+   min-height: 0;
+   overflow-x: hidden;
+   overflow-y: auto;
+   background:
+      url("/systems/sr3e/textures/Metal056B_1K-JPG_Color.jpg") center / 1000px 1000px,
+      repeating-linear-gradient(45deg, #312c3f 1px, #27242c 1px, #2c2c2e 2px, #1e1a25 3px) !important;
+   background-blend-mode: multiply, normal;
 }
 
-form.application.sheet.sr3e.character > header.window-header {
+.application.sr3e.gadget .window-content {
+   background:
+      url("/systems/sr3e/textures/Metal056B_1K-JPG_Color.jpg") center / 1000px 1000px,
+      repeating-linear-gradient(45deg, #312c3f 1px, #27242c 1px, #2c2c2e 2px, #1e1a25 3px) !important;
+   background-blend-mode: multiply, normal;
+}
+
+form.application.sheet.sr3e.character > header.window-header,
+form.application.sheet.sr3e.mechanical > header.window-header {
    display: flex;
    align-items: center;
    gap: 0.35rem;
@@ -61,6 +68,31 @@ form.application.sheet.sr3e.character > header.window-header {
    margin-inline: 0.55rem;
    box-sizing: border-box;
    backdrop-filter: blur(8px);
+   position: relative;
+
+   .sr3e-prototype-label {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 1;
+      padding: 0.1rem 0.7rem;
+      border: 1px solid currentColor;
+      border-radius: 0.3rem;
+      font-size: 0.8rem;
+      font-weight: bold;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #e0b04a;
+      background: transparent;
+      cursor: pointer;
+      width: auto;
+      line-height: 1.2;
+
+      &:hover {
+         background: rgba(224, 176, 74, 0.2);
+      }
+   }
 
    .window-title {
       flex: 1 1 auto;
@@ -73,6 +105,7 @@ form.application.sheet.sr3e.character > header.window-header {
       flex: 0 0 auto;
       margin-left: 0;
    }
+
 }
 
 .character-sheet-layout {
@@ -166,6 +199,118 @@ form.application.sheet.sr3e.character > header.window-header {
    grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.character-sheet-layout .general-movement-cards {
+   grid-column: 1 / -1;
+}
+
+.mechanical-sheet-layout {
+   display: grid;
+   grid-template-columns: minmax(15rem, 1fr) repeat(6, minmax(0, 0.55fr));
+   grid-template-areas:
+      "profile performance performance performance performance performance performance"
+      "profile condition condition condition electronic electronic electronic"
+      "profile capacity capacity mounts mounts commodity commodity"
+      "register register register register register register register";
+   align-items: start;
+   gap: 0.5rem;
+   width: 100%;
+   max-width: 100%;
+   min-width: 0;
+   box-sizing: border-box;
+}
+
+.mechanical-sheet-layout > .mechanical-sheet-profile { grid-area: profile; }
+.mechanical-sheet-layout > .mechanical-sheet-performance { grid-area: performance; }
+.mechanical-sheet-layout > .mechanical-sheet-condition { grid-area: condition; }
+.mechanical-sheet-layout > .mechanical-sheet-electronic-warfare { grid-area: electronic; }
+.mechanical-sheet-layout > .mechanical-sheet-capacity { grid-area: capacity; }
+.mechanical-sheet-layout > .mechanical-sheet-mounts { grid-area: mounts; }
+.mechanical-sheet-layout > .mechanical-sheet-commodity { grid-area: commodity; }
+.mechanical-sheet-layout > .mechanical-sheet-register { grid-area: register; }
+
+.mechanical-sheet-layout > * {
+   width: 100%;
+   min-width: 0;
+   box-sizing: border-box;
+}
+
+.mechanical-sheet-layout .sheet-card-component,
+.mechanical-sheet-layout .sheet-card-outline {
+   width: 100%;
+   min-width: 0;
+   box-sizing: border-box;
+}
+
+.mechanical-sheet-layout .sheet-card-component {
+   padding: 0.3rem;
+}
+
+.mechanical-sheet-layout > :not(.mechanical-sheet-register) .stat-field-card {
+   background: rgb(174, 224, 224);
+
+   .stat-card-background {
+      background: rgb(17, 17, 17);
+      box-shadow: inset 0 0 15px darkslategrey;
+   }
+
+   .title-container h4 {
+      color: rgba(0, 255, 200, 0.9);
+      text-shadow: 0 0 1px rgba(0, 255, 200, 0.2);
+      letter-spacing: 0;
+   }
+
+   .select-wrapper {
+      background: rgba(0, 255, 200, 0.45);
+
+      .select-background {
+         background: rgb(17, 17, 17);
+         box-shadow: none;
+      }
+   }
+}
+
+.mechanical-sheet-layout > .mechanical-sheet-profile {
+   align-self: stretch;
+   position: relative;
+   min-height: 0;
+
+   > .sheet-card-component {
+      display: flex;
+      flex-direction: column;
+
+      > .sheet-card-outline {
+         flex: 1 1 auto;
+      }
+   }
+
+   .mechanical-profile-content {
+      position: absolute;
+      inset: 0.5rem;
+      overflow-y: auto;
+      overflow-x: hidden;
+   }
+}
+
+.mechanical-sheet {
+   display: flex;
+   flex-direction: column;
+   flex: 1 1 auto;
+   height: 100%;
+   min-height: 0;
+   min-width: 0;
+   background: transparent;
+}
+
+.mechanical-sheet .runner-sheet-content {
+   flex: 1 1 auto;
+   min-height: 0;
+   overflow: auto;
+}
+
+.mechanical-sheet .runner-sheet-content > .mechanical-sheet-layout {
+   min-height: 100%;
+}
+
 .runner-sheet {
    display: flex;
    flex-direction: column;
@@ -233,6 +378,7 @@ form.application.sheet.sr3e.character > header.window-header {
    }
 
    input,
+   select,
    strong {
       box-sizing: border-box;
       width: 100%;
@@ -299,7 +445,7 @@ form.application.sheet.sr3e.character > header.window-header {
 
 .connection-card {
    display: grid;
-   grid-template-columns: minmax(10rem, 2fr) repeat(2, minmax(5rem, 0.7fr)) auto;
+   grid-template-columns: minmax(8rem, 1fr) minmax(7rem, 0.8fr) minmax(4rem, 5rem) auto auto auto;
    gap: 0.4rem;
    align-items: end;
    padding: 0.5rem;
@@ -316,11 +462,7 @@ form.application.sheet.sr3e.character > header.window-header {
    }
 
    .connection-notes {
-      grid-column: 1 / -2;
-   }
-
-   .connection-remove {
-      grid-column: -2 / -1;
+      grid-column: 1 / -1;
       grid-row: 2;
    }
 }
@@ -350,21 +492,26 @@ form.application.sheet.sr3e.character > header.window-header {
          "health health"
          "dossier dossier";
    }
+
+   .mechanical-sheet-layout {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-areas:
+         "profile profile"
+         "performance performance"
+         "condition electronic"
+         "capacity mounts"
+         "commodity commodity"
+         "register register";
+   }
+
+   .mechanical-sheet-layout > .mechanical-sheet-profile {
+      min-height: 18rem;
+   }
 }
 
 @media (max-width: 560px) {
    .connection-card {
-         grid-template-columns: repeat(2, minmax(0, 1fr));
-
-         .connection-notes {
-            grid-column: 1 / -1;
-         }
-
-         .connection-remove {
-            grid-column: 2;
-            grid-row: auto;
-            justify-self: end;
-         }
+         grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) 4rem auto auto auto;
    }
 }
 
@@ -379,5 +526,28 @@ form.application.sheet.sr3e.character > header.window-header {
          "health"
          "dossier";
       gap: 0.35rem;
+   }
+
+   .mechanical-sheet-layout {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+         "profile"
+         "performance"
+         "condition"
+         "electronic"
+         "capacity"
+         "mounts"
+         "commodity"
+         "register";
+      gap: 0.35rem;
+   }
+
+   .mechanical-sheet-layout > .mechanical-sheet-profile .mechanical-profile-content {
+      position: static;
+      overflow: visible;
+   }
+
+   .mechanical-sheet-layout > .mechanical-sheet-profile {
+      min-height: 0;
    }
 }

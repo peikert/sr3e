@@ -16,7 +16,7 @@ export default class MechanicalSheet extends SR3EActorBase {
             id: `sr3e-mechanical-sheet-${foundry.utils.randomID()}`,
             classes: ["sr3e", "sheet", "actor", "mechanical", "ActorSheetV2"],
             template: null,
-            position: { width: 720, height: 760 },
+            position: { width: 1050, height: 1000 },
             window: { resizable: true },
             tag: "form",
             submitOnChange: true,

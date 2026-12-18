@@ -101,8 +101,20 @@ export function ammoDirectives(ammo: Item): Directive[] {
         case "apds":
             directives.push({ k: "armor.mult.ballistic", v: 0.5 });
             break;
+        case "av":
+            directives.push({ k: "armor.mult.ballistic", v: 0.5 }, { k: "special.av", v: 1 });
+            break;
+        case "explosive":
+            directives.push({ k: "damage.powerAdd", v: 1 });
+            break;
+        case "exExplosive":
+            directives.push({ k: "damage.powerAdd", v: 2 });
+            break;
         case "gel":
-            directives.push({ k: "damage.type", v: "s" }, { k: "damage.powerAdd", v: -2 });
+            directives.push({ k: "damage.stun", v: 1 }, { k: "damage.powerAdd", v: -1 });
+            break;
+        case "hollowPoint":
+            directives.push({ k: "damage.powerAdd", v: 1 }, { k: "special.hollowPoint", v: 1 });
             break;
         case "tracer":
             directives.push({ k: "attack.tnAdd", v: -1 });

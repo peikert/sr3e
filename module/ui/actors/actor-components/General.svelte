@@ -3,7 +3,11 @@ import { onDestroy, untrack } from "svelte";
 import { derived, type Readable } from "svelte/store";
 import { localize } from "../../../services/utilities";
 import { KarmaPoolBurnService } from "../../../services/karma/KarmaPoolBurnService";
-import { DEFAULT_KARMA_FACTOR, karmaPoolCeiling, resolveBurnedKarma } from "../../../services/karma/karmaPoolMath";
+import {
+   DEFAULT_KARMA_FACTOR,
+   karmaPoolCeiling,
+   resolveBurnedKarma,
+} from "../../../services/karma/karmaPoolMath";
 import type { IStoreManager } from "../../../utilities/IStoreManager";
 import { StoreManager } from "../../../utilities/StoreManager.svelte";
 import StatCard from "./StatCard.svelte";
@@ -29,12 +33,13 @@ const walkingValue = storeManager.GetRWStore<number>(actor, "movement.walking.va
 const running = storeManager.GetSimpleStatROStore(actor, "movement.running");
 const runningValue = storeManager.GetRWStore<number>(actor, "movement.running.value");
 const quicknessStore = storeManager.GetSimpleStatROStore(actor, "attributes.quickness");
-const essenceValue = storeManager.GetRWStore<number>(actor, "attributes.essence.value");
-const bioIndex = storeManager.GetRWStore<number>(actor, "attributes.essence.bioIndex");
+const essenceValue = storeManager.GetSimpleStatROStore(actor, "attributes.essence");
+const bioIndex = storeManager.GetSimpleStatROStore(actor, "attributes.essence.bioIndex");
 const initiationGrade = storeManager.GetSimpleStatROStore(actor, "attributes.initiationGrade");
 const initiationGradeValue = storeManager.GetRWStore<number>(actor, "attributes.initiationGrade.value");
 const hiddenGeneralStore = storeManager.GetFlagStore<unknown>(actor, FLAGS.ACTOR.HIDDEN_GENERAL, undefined);
 const isEditMode = storeManager.GetFlagStore<boolean>(actor, FLAGS.ACTOR.IS_EDIT_MODE, false);
+const creatureCategory = storeManager.GetRWStore<string>(actor, "creature.category");
 const generalKeys = [
    "karmaPool",
    "karmaTotal",
@@ -46,10 +51,13 @@ const generalKeys = [
    "bioIndex",
    "initiateGrade",
 ] as const;
+const defaultHiddenGeneralKeys: (typeof generalKeys[number])[] = ["walking", "running"];
 const hiddenGeneralKeys = $derived(
    Array.isArray($hiddenGeneralStore)
       ? generalKeys.filter((key) => $hiddenGeneralStore.includes(key))
-      : [],
+      : ($creatureCategory ?? "metahuman") === "metahuman"
+         ? generalKeys.filter((key) => defaultHiddenGeneralKeys.includes(key))
+         : [],
 );
 const generalMenuOptions = $derived(generalKeys.map((key) => ({
    key,
@@ -83,7 +91,7 @@ const goodKarmaDisplay: Readable<number> = derived(
    },
 );
 
-type EditableGeneralValue = "karmaTotal" | "burnedKarma" | "goodKarma" | "essence" | "bioIndex" | "initiateGrade";
+type EditableGeneralValue = "karmaTotal" | "burnedKarma" | "goodKarma" | "initiateGrade";
 
 const burnedKarmaStore = storeManager.GetRWStore<number | null>(actor, "karma.burnedKarma");
 const karmaPoolCeilingStore = storeManager.GetRWStore<number>(actor, "karma.karmaPoolCeiling");
@@ -107,7 +115,7 @@ async function saveGeneralValue(field: EditableGeneralValue, event: Event): Prom
    const value = input.valueAsNumber;
    if (!Number.isFinite(value) || value < 0) return;
 
-   const integerFields: EditableGeneralValue[] = ["karmaTotal", "burnedKarma", "goodKarma", "bioIndex", "initiateGrade"];
+   const integerFields: EditableGeneralValue[] = ["karmaTotal", "burnedKarma", "goodKarma", "initiateGrade"];
    const normalizedValue = integerFields.includes(field) ? Math.floor(value) : Math.round(value * 10) / 10;
    const resetsMiraculousSurvival =
       field === "burnedKarma" && normalizedValue === 0 && ($miraculousSurvival || burnedKarmaDisplay > 0);
@@ -131,8 +139,6 @@ async function saveGeneralValue(field: EditableGeneralValue, event: Event): Prom
       karmaTotal: "system.karma.lifetimeKarma",
       burnedKarma: "system.karma.burnedKarma",
       goodKarma: "system.karma.goodKarma",
-      essence: "system.attributes.essence.value",
-      bioIndex: "system.attributes.essence.bioIndex",
       initiateGrade: "system.attributes.initiationGrade.value",
    };
    const update: Record<string, number | boolean> = { [paths[field]]: normalizedValue };
@@ -144,7 +150,9 @@ async function saveGeneralValue(field: EditableGeneralValue, event: Event): Prom
       if (field === "karmaTotal") update["system.karma.burnedKarma"] = burned;
       const newPoolCeiling = karmaPoolCeiling(lifetime, karmaFactor, burned);
       update["system.karma.karmaPoolCeiling"] = newPoolCeiling;
-      if (field === "burnedKarma") {
+      if (field === "karmaTotal") {
+         update["system.karma.karmaPool.value"] = newPoolCeiling;
+      } else {
          const restoredPool = ($karmaPoolValue ?? 0) + burnedKarmaDisplay - normalizedValue;
          update["system.karma.karmaPool.value"] = Math.max(0, restoredPool);
       }
@@ -198,12 +206,29 @@ function onItemChange(item: any): void {
    rebuildMetatype();
 }
 
+async function saveMovement(field: "walking" | "running", event: Event): Promise<void> {
+   const input = event.currentTarget as HTMLInputElement;
+   if (!$isEditMode || ($creatureCategory ?? "metahuman") === "metahuman") return;
+   if (!input.checkValidity()) {
+      input.reportValidity();
+      return;
+   }
+   try {
+      await actor.update({ [`system.movement.${field}.value`]: input.valueAsNumber }, { render: false });
+   } catch (error) {
+      console.error(`SR3E | Could not update movement ${field}`, error);
+      ui.notifications.error(localize(CONFIG.SR3E.PROFILE.creatureSaveError));
+      input.value = String(field === "walking" ? $walkingValue : $runningValue);
+   }
+}
+
 rebuildMetatype();
 const createHookId = Hooks.on("createItem", onItemChange);
 const updateHookId = Hooks.on("updateItem", onItemChange);
 const deleteHookId = Hooks.on("deleteItem", onItemChange);
 
 $effect(() => {
+   if (($creatureCategory ?? "metahuman") !== "metahuman") return;
    if (!metatype) return;
    const runningMod = metatype.system?.movement?.factor ?? 3;
    const quickness = $quicknessStore ?? 0;
@@ -275,38 +300,40 @@ onDestroy(() => {
          {/if}
       </StatCard>
       {/if}
-      {#if !hiddenGeneralKeys.includes("walking")}
-      <StatCard label={localize(localization.walking)}>
-         <span class="attribute-value">{$walking ?? 0}</span>
-      </StatCard>
-      {/if}
-      {#if !hiddenGeneralKeys.includes("running")}
-      <StatCard label={localize(localization.running)}>
-         <span class="attribute-value">{$running ?? 0}</span>
-      </StatCard>
+      {#if !hiddenGeneralKeys.includes("walking") || !hiddenGeneralKeys.includes("running")}
+      <div class="stat-card-grid general-movement-cards">
+         {#if !hiddenGeneralKeys.includes("walking")}
+         <StatCard label={localize(localization.walking)}>
+            {#if $isEditMode && ($creatureCategory ?? "metahuman") !== "metahuman"}
+            <input class="attribute-value general-stat-input" type="number" min="0" step="1" required
+               value={$walkingValue ?? 0} aria-label={localize(localization.walking)}
+               onchange={(event) => void saveMovement("walking", event)} />
+            {:else}
+            <span class="attribute-value">{$walking ?? 0}</span>
+            {/if}
+         </StatCard>
+         {/if}
+         {#if !hiddenGeneralKeys.includes("running")}
+         <StatCard label={localize(localization.running)}>
+            {#if $isEditMode && ($creatureCategory ?? "metahuman") !== "metahuman"}
+            <input class="attribute-value general-stat-input" type="number" min="0" step="1" required
+               value={$runningValue ?? 0} aria-label={localize(localization.running)}
+               onchange={(event) => void saveMovement("running", event)} />
+            {:else}
+            <span class="attribute-value">{$running ?? 0}</span>
+            {/if}
+         </StatCard>
+         {/if}
+      </div>
       {/if}
       {#if !hiddenGeneralKeys.includes("essence")}
       <StatCard label={localize(localization.essence)}>
-         {#if $isEditMode}
-            <input class="attribute-value general-stat-input" type="number" min="0" max="6" step="0.1"
-               value={$essenceValue ?? 6} aria-label={localize(localization.essence)}
-               onclick={(event) => event.stopPropagation()}
-               onchange={(event) => void saveGeneralValue("essence", event)} />
-         {:else}
-            <span class="attribute-value">{($essenceValue ?? 6).toFixed(1)}</span>
-         {/if}
+         <span class="attribute-value">{($essenceValue ?? 6).toFixed(1)}</span>
       </StatCard>
       {/if}
       {#if !hiddenGeneralKeys.includes("bioIndex")}
       <StatCard label={localize(localization.bioIndex)}>
-         {#if $isEditMode}
-            <input class="attribute-value general-stat-input" type="number" min="0" step="1"
-               value={$bioIndex ?? 0} aria-label={localize(localization.bioIndex)}
-               onclick={(event) => event.stopPropagation()}
-               onchange={(event) => void saveGeneralValue("bioIndex", event)} />
-         {:else}
-            <span class="attribute-value">{$bioIndex ?? 0}</span>
-         {/if}
+         <span class="attribute-value">{($bioIndex ?? 0).toFixed(1)}</span>
       </StatCard>
       {/if}
       {#if !hiddenGeneralKeys.includes("initiateGrade")}

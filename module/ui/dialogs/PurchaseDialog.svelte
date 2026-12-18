@@ -71,20 +71,21 @@ async function confirmFree() {
 <h2>{item.name}</h2>
 
 <div class="form-group">
-   <label>{localize(CONFIG.SR3E.MODAL.recommendedprice)}</label>
+   <label for="purchase-price">{localize(CONFIG.SR3E.MODAL.recommendedprice)}</label>
    <div class="form-fields">
-      <input type="number" min="0" bind:value={price} />
+      <input id="purchase-price" type="number" min="0" bind:value={price} />
    </div>
 </div>
 
+<!-- svelte-ignore a11y_missing_attribute -->
 <nav class="tabs">
-   <a class="item" class:active={mode === "pay"} onclick={() => (mode = "pay")}>
+   <a class="item" role="tab" tabindex="0" aria-selected={mode === "pay"} class:active={mode === "pay"} onclick={() => (mode = "pay")} onkeydown={(e) => e.key === "Enter" && (mode = "pay")}>
       {localize(CONFIG.SR3E.MODAL.payupfront)}
    </a>
-   <a class="item" class:active={mode === "debt"} onclick={() => (mode = "debt")}>
+   <a class="item" role="tab" tabindex="0" aria-selected={mode === "debt"} class:active={mode === "debt"} onclick={() => (mode = "debt")} onkeydown={(e) => e.key === "Enter" && (mode = "debt")}>
       {localize(CONFIG.SR3E.MODAL.registerdebt)}
    </a>
-   <a class="item" class:active={mode === "free"} onclick={() => (mode = "free")}>
+   <a class="item" role="tab" tabindex="0" aria-selected={mode === "free"} class:active={mode === "free"} onclick={() => (mode = "free")} onkeydown={(e) => e.key === "Enter" && (mode = "free")}>
       {localize(CONFIG.SR3E.MODAL.grantfree)}
    </a>
 </nav>
@@ -96,7 +97,7 @@ async function confirmFree() {
    <CreditStickPicker {sticks} onconfirm={payWithStick} oncancel={p.onClose} />
 {:else if mode === "debt"}
    <div class="form-group">
-      <label>{localize(CONFIG.SR3E.TRANSACTION.creditor)}</label>
+      <!-- svelte-ignore a11y_label_has_associated_control -->`n      <label>{localize(CONFIG.SR3E.TRANSACTION.creditor)}</label>
       <div class="form-fields">
          <FuzzyFinder
             bind:value={creditorId}
@@ -107,9 +108,9 @@ async function confirmFree() {
       </div>
    </div>
    <div class="form-group">
-      <label>{localize(CONFIG.SR3E.TRANSACTION.interestpermonth)}</label>
+      <label for="purchase-interest">{localize(CONFIG.SR3E.TRANSACTION.interestpermonth)}</label>
       <div class="form-fields">
-         <input type="number" min="0" bind:value={interestPerMonth} />
+         <input id="purchase-interest" type="number" min="0" bind:value={interestPerMonth} />
       </div>
    </div>
    <div class="form-footer">

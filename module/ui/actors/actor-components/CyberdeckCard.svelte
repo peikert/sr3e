@@ -1,9 +1,14 @@
 <script lang="ts">
 import { onDestroy } from "svelte";
 import { localize } from "../../../services/utilities";
-import LabeledBoolean from "../../items/LabeledBoolean.svelte";
+import { CyberdeckConsoleApp } from "../../../sheets/CyberdeckConsoleApp";
+import { deckDetectionFactor, numberValue } from "../../items/cyberdeckCalculations";
+import { buildCyberdeckStatSetup } from "../../../services/combat/procedures/simpleSetups";
+import { openComposer } from "../../../services/combat/procedures/composerService.svelte";
+import { floatingMenu } from "../../common-components/floatingMenu";
 
-const p = $props<{ actor: any; deck: any; onJackIn: () => void }>();
+const p = $props<{ actor: any; deck: any; jackedIn: boolean; onJackedInChange: (value: boolean) => void }>();
+const rollableStats = ["bod", "evasion", "sensor", "masking"] as const;
 
 // Foundry mutates the Item document in place on update — the `deck` prop's
 // object reference never changes, so plain reads of p.deck.name/img would
@@ -11,15 +16,48 @@ const p = $props<{ actor: any; deck: any; onJackIn: () => void }>();
 let version = $state(0);
 
 function onDeckUpdate(item: any): void {
-    if (item.id !== p.deck.id) return;
+    if (item.id !== p.deck.id && !(item.type === "matrixprogram" && item.parent?.id === p.actor.id)) return;
     version += 1;
 }
 
-const updateHookId = Hooks.on("updateItem", onDeckUpdate);
-onDestroy(() => Hooks.off("updateItem", updateHookId));
+const hooks = ["createItem", "updateItem", "deleteItem"].map((name) => [name, Hooks.on(name, onDeckUpdate)] as const);
+onDestroy(() => hooks.forEach(([name, id]) => Hooks.off(name, id)));
 
 const deckName = $derived.by(() => { void version; return p.deck.name as string; });
-const deckImg = $derived.by(() => { void version; return p.deck.img as string; });
+let menuOpen = $state(false);
+let menuAnchor: HTMLElement | undefined = $state();
+const stats = $derived.by(() => {
+    void version;
+    const system = p.deck.system;
+    const mpcp = numberValue(system.mpcp);
+    return {
+        mpcp,
+        detectionFactor: deckDetectionFactor(p.deck, p.actor.items ?? []),
+        activeMemory: system.memory?.active?.max ?? 0,
+        storageMemory: system.memory?.storage?.max ?? 0,
+        bod: system.persona?.bod ?? 0,
+        evasion: system.persona?.evasion ?? 0,
+        sensor: system.persona?.sensor ?? 0,
+        masking: system.persona?.masking ?? 0,
+        hardening: system.stats?.hardening ?? 0,
+        ioSpeed: system.stats?.ioSpeed ?? 0,
+        responseIncrease: system.stats?.responseIncrease ?? 0,
+    };
+});
+
+function onStatRoll(statKey: "bod" | "evasion" | "sensor" | "masking"): void {
+    const title = localize(CONFIG.SR3E.CYBERDECK[statKey]);
+    openComposer(buildCyberdeckStatSetup(p.deck, statKey, title), p.actor);
+}
+
+function toggleMenu(event: MouseEvent): void {
+    event.stopPropagation();
+    menuOpen = !menuOpen;
+}
+
+function closeMenu(): void {
+    menuOpen = false;
+}
 
 function openSheet(): void {
     p.deck.sheet?.render(true);
@@ -37,37 +75,49 @@ async function onTrashClick(): Promise<void> {
 }
 </script>
 
-<!-- svelte-ignore a11y_unknown_aria_attribute -->
-<div class="asset-card matrix-deck-card" role="presentation" aria-role="presentation">
-    <div class="asset-background-layer"></div>
-    <div class="image-mask">
-        <img src={deckImg} role="presentation" alt={deckName} />
-    </div>
+<tr>
+    <th scope="row">{deckName}</th>
+    <td>{stats.mpcp}</td>
+    <td>{stats.detectionFactor}</td>
+    <td>{stats.activeMemory} Mp</td>
+    <td>{stats.storageMemory} Mp</td>
+    {#each rollableStats as statKey}
+        {@const label = localize(CONFIG.SR3E.CYBERDECK[statKey])}
+        <td>
+            <button type="button" class="matrix-stat-roll"
+                aria-label={`${label}: ${stats[statKey]}`}
+                title={label}
+                disabled={!p.jackedIn}
+                onclick={() => onStatRoll(statKey)}>{stats[statKey]}</button>
+        </td>
+    {/each}
+    <td>{stats.hardening}</td>
+    <td>{stats.ioSpeed}</td>
+    <td>{stats.responseIncrease}</td>
+    <td class="matrix-deck-actions">
+        <button bind:this={menuAnchor} type="button" class="skill-table-action"
+            aria-label="Actions" title="Actions" aria-expanded={menuOpen}
+            aria-haspopup="menu" onclick={toggleMenu}>
+            <i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i>
+        </button>
+        {#if menuOpen}
+            <div class="gear-action-menu" role="menu" use:floatingMenu={{ anchor: menuAnchor }}>
+                <button type="button" role="menuitem" onclick={() => { closeMenu(); CyberdeckConsoleApp.open(p.actor, p.deck); }}>
+                    <i class="fa-solid fa-display" aria-hidden="true"></i> {localize("sr3e.deckConsole.open")}
+                </button>
+                <button type="button" role="menuitem" onclick={() => { closeMenu(); openSheet(); }}>
+                    <i class="fa-solid fa-pencil" aria-hidden="true"></i> {localize(CONFIG.SR3E.INVENTORY.matrixopensheet)}
+                </button>
+                <button type="button" role="menuitemcheckbox" aria-checked={p.jackedIn}
+                    onclick={() => { closeMenu(); p.onJackedInChange(!p.jackedIn); }}>
+                    <i class:fa-check={p.jackedIn} class="fa-solid" aria-hidden="true"></i> {localize(CONFIG.SR3E.INVENTORY.garagejackedin)}
+                </button>
+                <button type="button" role="menuitem" onclick={() => { closeMenu(); onTrashClick(); }}>
+                    <i class="fa-solid fa-trash-can" aria-hidden="true"></i> Delete
+                </button>
+            </div>
+        {/if}
+    </td>
+</tr>
 
-    <div class="asset-card-column">
-        <h3 class="no-margin uppercase">{deckName}</h3>
-        <div class="asset-card-row">
-            <button
-                type="button"
-                class="sr3e-toolbar-button fa-solid fa-pencil"
-                aria-label={localize(CONFIG.SR3E.INVENTORY.matrixopensheet)}
-                onclick={openSheet}
-            ></button>
-            <button
-                type="button"
-                class="sr3e-toolbar-button fa-solid fa-trash-can"
-                aria-label="Trash"
-                onclick={onTrashClick}
-            ></button>
-        </div>
-    </div>
-
-    <div class="asset-toggles matrix-jackin-toggle">
-        <LabeledBoolean
-            key="jackedIn"
-            label={localize(CONFIG.SR3E.INVENTORY.garagejackedin)}
-            value={false}
-            onUpdate={(v) => v && p.onJackIn()}
-        />
-    </div>
-</div>
+<svelte:window onclick={closeMenu} onscroll={closeMenu} />

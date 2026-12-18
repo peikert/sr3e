@@ -9,5 +9,8 @@ export function registerAugmentationEssenceHook(): void {
 		ESSENCE_EFFECT_FLAG,
 		CONFIG.SR3E.AUGMENTATION.augmentation,
 		"systems/sr3e/textures/svgrepo/biohazard-svgrepo-com.svg",
+		(document) => document.system?.category === "bioware"
+			? ["system.attributes.essence.bioIndex.mod"]
+			: ["system.attributes.essence.mod", "system.attributes.essence.bioIndex.mod"],
 	);
 }

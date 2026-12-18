@@ -27,7 +27,8 @@ export function stageForBoxes(boxes: number): DamageStep | null {
     return null;
 }
 
-export function splitDamageType(t: string): { step: DamageStep; track: DamageTrack } {
+export function splitDamageType(t: string | undefined): { step: DamageStep; track: DamageTrack } {
+    t = t ?? "m";
     const track: DamageTrack = t.includes("stun") ? "stun" : "physical";
     const raw = t.replace("stun", "").trim() as DamageStep;
     const step: DamageStep = STEP_ORDER.includes(raw) ? raw : "m";

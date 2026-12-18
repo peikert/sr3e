@@ -6,7 +6,7 @@ import Foldout from "../actor-components/Foldout.svelte";
 const p = $props<{ mounts: Record<string, any>; update: (path: string, value: number) => void }>();
 </script>
 
-<Foldout label={localize(CONFIG.SR3E.MECHANICAL.mountsTitle)}>
+<Foldout label={localize(CONFIG.SR3E.MECHANICAL.mountsTitle)} collapsible={false}>
     <div class="stat-grid two-column">
         <LabeledNumberInput key="firmpoints" label={localize(CONFIG.SR3E.MECHANICAL.firmpoints)} value={p.mounts?.firmpoints?.value ?? 0} onUpdate={(v) => p.update("system.mounts.firmpoints.value", v)} />
         <LabeledNumberInput key="hardpoints" label={localize(CONFIG.SR3E.MECHANICAL.hardpoints)} value={p.mounts?.hardpoints?.value ?? 0} onUpdate={(v) => p.update("system.mounts.hardpoints.value", v)} />

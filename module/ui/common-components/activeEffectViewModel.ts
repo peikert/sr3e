@@ -1,3 +1,5 @@
+import { isPermanentNonStatusEffect } from "../../foundry/hooks/tokenEffectIcons";
+
 export type ActiveEffectOwner = Item | Actor;
 
 export type ActiveEffectViewModel = {
@@ -9,6 +11,7 @@ export type ActiveEffectViewModel = {
     img: string;
     duration: Record<string, unknown>;
     enabled: boolean;
+    showOnToken: boolean;
 };
 
 export function activeEffectViewModel(
@@ -26,6 +29,7 @@ export function activeEffectViewModel(
         img: String(effect.img ?? effect.icon ?? ""),
         duration: cloneDuration(effect.duration),
         enabled: !effect.disabled,
+        showOnToken: effect.flags?.sr3e?.showOnToken ?? !isPermanentNonStatusEffect(effect),
     };
 }
 

@@ -195,7 +195,7 @@ export function handleDefenderChoice(contestId: string, key: string | null | und
         const targetNumber = 4 + tnMod;
         submitContestResponse(contestId, {
             terms: [],
-            options: { targetNumber },
+            options: { targetNumber, noDodge: true },
             meta: { flavor: "Dodge", procedureKind: "dodge" },
         } as RollSnapshot);
         ensureSheetOpen(defender);

@@ -4,6 +4,7 @@ import { localize } from "../../services/utilities";
 import GadgetRow from "./GadgetRow.svelte";
 import { gadgetTargetLabel, knownGadgetTargetItemType } from "../../services/gadgets/gadgetTargets";
 import { durationTypeFrom } from "./activeEffectDurationUpdate";
+import { gadgetQuantity } from "../../services/gadgets/gadgetQuantity";
 
 const p = $props<{ document: Item | Actor; isSlim?: boolean }>();
 const doc = untrack(() => p.document);
@@ -67,12 +68,13 @@ async function handleDrop(e: DragEvent) {
         img: dropped.img,
         isEnabled: true,
         type: "gadget",
-        origin: dropped.id,
+        origin: foundry.utils.randomID(),
         originUuid: dropped.uuid,
         sourceActorId: (dropped.parent as any)?.id,
         targetItemType,
         gadgetType: sourceGadgetType,
         commodity: dropped.system.commodity,
+        portability: dropped.system.portability,
     };
     let effectsToAdd = (dropped as any).effects.contents.map((ae: any) => {
         const data = ae.toObject();
@@ -85,7 +87,8 @@ async function handleDrop(e: DragEvent) {
     });
     if (!effectsToAdd.length) effectsToAdd = [{ _id: foundry.utils.randomID(), name: gadgetFlags.name ?? "Gadget", img: gadgetFlags.img ?? "icons/svg/mystery-man.svg", changes: [], duration: {}, disabled: false, flags: { sr3e: { gadget: gadgetFlags } } }];
 
-    await (doc as any).createEmbeddedDocuments("ActiveEffect", effectsToAdd, { render: false });
+    const created = await (doc as any).createEmbeddedDocuments("ActiveEffect", effectsToAdd, { render: false });
+    if (!created?.length) throw new Error("Could not attach gadget effects.");
     if (sourceGadgetType !== "fetish") await deleteDroppedInventoryGadget(dropped);
     await onHandleEffectTriggerUI();
 }
@@ -94,7 +97,12 @@ async function deleteDroppedInventoryGadget(dropped: Item) {
     const parent = (dropped as any).parent;
     const id = (dropped as any).id;
     if (!(parent instanceof Actor) || !id) return;
-    await (parent as any).deleteEmbeddedDocuments("Item", [id]);
+    const quantity = gadgetQuantity(dropped);
+    if (quantity > 1) {
+        await dropped.update({ "system.quantity": quantity - 1 });
+    } else {
+        await (parent as any).deleteEmbeddedDocuments("Item", [id]);
+    }
 }
 
 function durationForCreate(duration: Record<string, unknown> | undefined): Record<string, unknown> {

@@ -1,17 +1,27 @@
 <script lang="ts">
 import { onDestroy, untrack } from "svelte";
-import { localize, pickImagePath } from "../../../services/utilities";
+import { localize } from "../../../services/utilities";
 import type { IStoreManager } from "../../../utilities/IStoreManager";
 import { StoreManager } from "../../../utilities/StoreManager.svelte";
 import type SR3EActor from "../../../documents/SR3EActor";
 import { FLAGS } from "../../../constants/flags";
+import {
+   getMetatypeKarmaFactor,
+   recalculateKarmaPoolForMetatype,
+} from "../../../services/karma/karmaPoolMath";
+import { updateActorDisplayName } from "../../../foundry/hooks/tokenActorName";
+import ActorImage from "./ActorImage.svelte";
+import CreatureDetails from "./CreatureDetails.svelte";
 
 let { actor: _actor, config = CONFIG.SR3E }: { actor: SR3EActor; config?: any } = $props();
 const actor = untrack(() => _actor);
 const storeManager: IStoreManager = StoreManager.Instance as IStoreManager;
 
 let metatype = $state<Item | null>(null);
+let metatypeOptions = $state<Item[]>([]);
+let selectedMetatypeId = $state("");
 const isEditMode = storeManager.GetFlagStore<boolean>(actor, FLAGS.ACTOR.IS_EDIT_MODE, false);
+const creatureCategory = storeManager.GetRWStore<string>(actor, "creature.category");
 
 storeManager.Subscribe(actor);
 
@@ -27,12 +37,27 @@ function rebuildMetatype(): void {
    metatype = [...((actor as any).items ?? [])].find((item: Item) => item.type === "metatype") ?? null;
 }
 
+function rebuildMetatypeOptions(): void {
+   metatypeOptions = game.items?.filter((item: Item) => item.type === "metatype") ?? [];
+   const currentName = metatype?.name || actor.system?.profile?.metaType;
+   const currentOption =
+      metatypeOptions.find((item) => item.id === metatype?.id) ??
+      metatypeOptions.find((item) => item.name === currentName);
+   const humanOption = metatypeOptions.find((item) => item.name.trim().toLowerCase() === "human");
+   selectedMetatypeId = currentOption?.id ?? humanOption?.id ?? "";
+}
+
 function onItemChange(item: any): void {
-   if (item.parent?.id !== (actor as any).id && item.actor?.id !== (actor as any).id) return;
-   rebuildMetatype();
+   if (item.parent?.id === (actor as any).id || item.actor?.id === (actor as any).id) {
+      rebuildMetatype();
+      rebuildMetatypeOptions();
+      return;
+   }
+   if (item.type === "metatype") rebuildMetatypeOptions();
 }
 
 rebuildMetatype();
+rebuildMetatypeOptions();
 
 const createHookId = Hooks.on("createItem", onItemChange);
 const updateHookId = Hooks.on("updateItem", onItemChange);
@@ -43,9 +68,14 @@ function handleActorNameChange(event: Event) {
    actorNameStore.set(target.value);
 }
 
-function saveActorName(event: Event) {
+async function saveActorName(event: Event): Promise<void> {
    const target = event.target as HTMLInputElement;
-   void actor.update({ name: target.value.trim() }, { render: false });
+   try {
+      await updateActorDisplayName(actor, target.value.trim());
+   } catch (error) {
+      console.error(`SR3E | Could not update name for "${actor.name}"`, error);
+      ui.notifications?.error("Could not update the actor name. See the console for details.");
+   }
 }
 
 function updateRealName(event: Event) {
@@ -74,11 +104,28 @@ function updateText(field: "eyeColor" | "hairColor", event: Event) {
    actor.update({ [`system.profile.${field}`]: text === "—" ? "" : text }, { render: false });
 }
 
-function updateMetaType(event: Event) {
-   const target = event.target as HTMLElement;
-   if (!$isEditMode || metatype) return;
-   const text = target.innerText.trim();
-   actor.update({ "system.profile.metaType": text === "—" ? "" : text }, { render: false });
+async function updateMetaType(event: Event): Promise<void> {
+   if (!$isEditMode) return;
+   const target = event.currentTarget as HTMLSelectElement;
+   const selected = metatypeOptions.find((item) => item.id === target.value);
+   if (!selected || selected.id === metatype?.id) return;
+
+   const selectedFactor = getMetatypeKarmaFactor({ items: [selected] });
+   const currentFactor = getMetatypeKarmaFactor(actor);
+   const karmaPoolState = recalculateKarmaPoolForMetatype(
+      actor.system?.karma,
+      currentFactor,
+      selectedFactor,
+   );
+
+   await actor.createEmbeddedDocuments("Item", [selected.toObject()]);
+   if (metatype?.id) await actor.deleteEmbeddedDocuments("Item", [metatype.id]);
+   await actor.update({
+      "system.profile.metaType": selected.name,
+      "system.karma.burnedKarma": karmaPoolState.burnedKarma,
+      "system.karma.karmaPoolCeiling": karmaPoolState.karmaPoolCeiling,
+      "system.karma.karmaPool.value": karmaPoolState.karmaPoolValue,
+   }, { render: false });
 }
 
 function updateReputation(field: "streetReputation" | "publicReputation", event: Event) {
@@ -92,39 +139,12 @@ function updateStrengthsWeaknesses(event: Event) {
    actor?.update({ "system.profile.strengthsWeaknesses": target.value.trim() }, { render: false });
 }
 
-async function editImage(): Promise<void> {
-   if (!actor) return;
-   const path = await pickImagePath(actor.img as string);
-   const tokenSrc = (actor as any).prototypeToken?.texture?.src;
-   // auto-sync token image if it was not individually set
-   const syncToken = !tokenSrc || tokenSrc === actor.img;
-   const updates: Record<string, string> = { img: path };
-   if (syncToken) updates["prototypeToken.texture.src"] = path;
-   await actor.update(updates);
-}
-
-async function editTokenImage(): Promise<void> {
-   if (!actor) return;
-   const current = (actor as any).prototypeToken?.texture?.src ?? (actor.img as string);
-   const path = await pickImagePath(current);
-   await actor.update({ "prototypeToken.texture.src": path });
-}
-
 const profile = $derived(config.PROFILE);
-const metatypeName = $derived(metatype?.name || actor.system?.profile?.metaType || "—");
+const metatypeName = $derived(metatype?.name || actor.system?.profile?.metaType || "Human");
 </script>
 
 <div class="profile">
-   <div class="profile-img-btn" onclick={editImage} oncontextmenu={(e) => { e.preventDefault(); editTokenImage(); }}
-      title="Left-click: Change portrait | Right-click: Change token image"
-      role="button" tabindex="0"
-      onkeydown={(e) => e.key === "Enter" && editImage()}>
-      <img
-         src={actor.img}
-         alt={actor.name}
-         class="profile-img"
-      />
-   </div>
+   <ActorImage {actor} />
 
    <div class="runner-identity">
       <label class="runner-field">
@@ -153,6 +173,7 @@ const metatypeName = $derived(metatype?.name || actor.system?.profile?.metaType 
 
    <details class="runner-details">
       <summary>{localize(profile.details)}</summary>
+      <CreatureDetails {actor} />
       <label class="runner-field runner-real-name">
          <span>{localize(profile.realName)}</span>
          <input type="text" readonly={!$isEditMode} value={actor.system?.profile?.realName ?? ""} onchange={updateRealName} />
@@ -217,15 +238,32 @@ const metatypeName = $derived(metatype?.name || actor.system?.profile?.metaType 
             </div>
          </div>
 
+         {#if ($creatureCategory ?? "metahuman") === "metahuman"}
          <div class="editable-row">
             <div class="label-line-wrap">
                <div class="label">{localize(profile.metaType)}</div>
                <div class="dotted-line"></div>
             </div>
             <div class="value-unit">
-               <div class="editable-field" contenteditable={$isEditMode && !metatype} role="textbox" tabindex="0" onblur={updateMetaType}>{metatypeName}</div>
+               {#if $isEditMode}
+                  <select
+                     class="editable-field"
+                     aria-label={localize(profile.metaType)}
+                     value={selectedMetatypeId}
+                     onchange={updateMetaType}
+                     disabled={metatypeOptions.length === 0}
+                  >
+                     {#each metatypeOptions as option (option.id)}
+                        <option value={option.id}>{option.name}</option>
+                     {/each}
+                  </select>
+               {:else}
+                  <div class="editable-field">{metatypeName}</div>
+               {/if}
             </div>
          </div>
+         {/if}
+
       </div>
    </details>
 

@@ -92,6 +92,7 @@ function canDelete(effectData: ActiveEffectViewModel): boolean {
                 <th><div class="cell-content">{localize(CONFIG.SR3E.EFFECTS.name)}</div></th>
                 <th><div class="cell-content">{localize(CONFIG.SR3E.EFFECTS.durationType)}</div></th>
                 <th><div class="cell-content">{localize(CONFIG.SR3E.EFFECTS.enabled)}</div></th>
+                <th><div class="cell-content">{localize(CONFIG.SR3E.EFFECTS.showOnToken)}</div></th>
                 <th><div class="cell-content">{localize(CONFIG.SR3E.EFFECTS.actions)}</div></th>
             </tr>
         </thead>

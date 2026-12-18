@@ -17,6 +17,30 @@
 
 .pool-active {}
 
+.composer-add-pool {
+    cursor: pointer;
+    width: 100%;
+}
+
+.composer-pool-picker {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    justify-content: center;
+    padding: 0.3rem;
+
+    .composer-pool-choice {
+        cursor: pointer;
+        padding: 0.1rem 0.5rem;
+        width: auto;
+        &.pool-active {
+            background: var(--highlight-color-primary);
+            box-shadow: 0 0 8px rgba(0, 255, 200, 0.6);
+        }
+    }
+}
+
 // Injection slot — sibling of window-header, absolutely positioned left of the window-app.
 .roll-composer-position {
     position: absolute;
@@ -100,6 +124,13 @@
     white-space: nowrap;
 
     &--center { text-align: center; }
+
+    &--final-tn {
+        font-size: 0.95rem;
+        opacity: 0.9;
+        margin-top: 0.25rem;
+        text-align: left;
+    }
 
     &--warning {
         opacity: 1;

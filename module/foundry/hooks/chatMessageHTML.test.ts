@@ -2,6 +2,11 @@
 
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { registerChatMessageHTMLHook } from "./chatMessageHTML";
+import { handleResistanceClick } from "../../services/combat/orchestration/resistanceHandler";
+
+vi.mock("../../services/combat/orchestration/resistanceHandler", () => ({
+    handleResistanceClick: vi.fn(),
+}));
 
 describe("registerChatMessageHTMLHook", () => {
     it("registers Foundry's HTMLElement chat-render hook", () => {
@@ -63,6 +68,44 @@ describe("responder click — consumed-flag persistence", () => {
     });
 });
 
+describe("resistance prompt click", () => {
+    afterEach(() => {
+        delete (globalThis as Record<string, unknown>).game;
+        document.body.innerHTML = "";
+        vi.clearAllMocks();
+    });
+
+    it("keeps the prompt available until the resistance roll is confirmed", () => {
+        const prep = { tnBase: 6 };
+        const messageUpdate = vi.fn();
+        const resistance = { prep, defenderActorId: "defender1" };
+        (globalThis as Record<string, unknown>).game = {
+            messages: {
+                get: () => ({
+                    flags: { sr3e: { damageResistance: resistance } },
+                    update: messageUpdate,
+                }),
+            },
+            socket: { emit: vi.fn() },
+        };
+        document.body.innerHTML = `
+            <li class="chat-message" data-message-id="msg1">
+                <div class="sr3e-resistance-prompt">
+                    <button class="sr3e-resist-damage-button">Roll Resistance</button>
+                </div>
+            </li>
+        `;
+
+        registerChatMessageHTMLHook({ on: () => {} });
+        const button = document.querySelector<HTMLButtonElement>(".sr3e-resist-damage-button")!;
+        button.click();
+
+        expect(handleResistanceClick).toHaveBeenCalledWith({ ...resistance, messageId: "msg1" });
+        expect(button.disabled).toBe(false);
+        expect(messageUpdate).not.toHaveBeenCalled();
+    });
+});
+
 describe("die click delegation — works regardless of which DOM copy renders it", () => {
     afterEach(() => {
         delete (globalThis as Record<string, unknown>).game;
@@ -83,10 +126,10 @@ describe("die click delegation — works regardless of which DOM copy renders it
     // renderChatMessageHTML hook fired for — only game.messages.get(id) has
     // fresh data. Deliberately never invoke registerChatMessageHTMLHook's
     // render-hook path in these tests, only the click delegation.
-    function renderContestSide(): void {
+    function renderContestSide(side: "initiator" | "target" = "initiator"): void {
         document.body.innerHTML = `
             <li class="chat-message" data-message-id="msg1">
-                <div class="sr3e-contest-side" data-side="initiator">
+                <div class="sr3e-contest-side" data-side="${side}">
                     <div class="sr3e-roll-dice">
                         <span class="sr3e-die sr3e-rerollable" data-die-index="0">3</span>
                     </div>
@@ -125,6 +168,44 @@ describe("die click delegation — works regardless of which DOM copy renders it
         expect(messageUpdate).toHaveBeenCalledWith(expect.objectContaining({
             "flags.sr3e.contestOutcome": expect.objectContaining({
                 initiator: expect.objectContaining({ rerollCount: 1 }),
+            }),
+        }));
+    });
+
+    it("allows Ctrl-click rerolls for a character controlled by an active player", async () => {
+        mockRoll([6]);
+        const targetActor = {
+            id: "target1",
+            ownership: { player1: 3 },
+            system: { karma: { karmaPool: { value: 5 }, karmaPoolCeiling: 5 } },
+            update: vi.fn().mockResolvedValue(undefined),
+        };
+        const messageUpdate = vi.fn().mockResolvedValue(undefined);
+        const contestOutcome = {
+            weaponName: "Predator",
+            exportCtx: { familyKey: "firearm", weaponId: null, weaponName: "Predator", plan: null, damage: null, tnBase: 4, tnMods: [], next: { kind: "", ui: {}, args: {} } },
+            initiator: { actorId: "initiator1", actorName: "Attacker", options: { targetNumber: 4 }, meta: { flavor: "", procedureKind: "firearm" }, results: [{ result: 3 }], rerollCount: 0 },
+            target: { actorId: "target1", actorName: "Defender", options: { targetNumber: 4 }, meta: { flavor: "", procedureKind: "firearm" }, results: [{ result: 2 }], rerollCount: 0 },
+        };
+        (globalThis as Record<string, unknown>).game = {
+            user: { id: "gm1", isGM: true },
+            users: new Map([
+                ["gm1", { id: "gm1", isGM: true, active: true }],
+                ["player1", { id: "player1", isGM: false, active: true }],
+            ]),
+            actors: { get: (id: string) => (id === "target1" ? targetActor : undefined) },
+            messages: { get: (id: string) => (id === "msg1" ? { flags: { sr3e: { contestOutcome } }, update: messageUpdate } : undefined) },
+        };
+
+        renderContestSide("target");
+        registerChatMessageHTMLHook({ on: () => {} });
+        document.querySelector<HTMLElement>(".sr3e-die")?.dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true }));
+        await new Promise(resolve => setTimeout(resolve, 0));
+
+        expect(targetActor.update).toHaveBeenCalled();
+        expect(messageUpdate).toHaveBeenCalledWith(expect.objectContaining({
+            "flags.sr3e.contestOutcome": expect.objectContaining({
+                target: expect.objectContaining({ rerollCount: 1 }),
             }),
         }));
     });
@@ -259,7 +340,7 @@ describe("per-viewer visual lockout on render", () => {
         handler({ flags: { sr3e: flags } }, renderMessage());
     }
 
-    it("locks only the side controlled by an active player, leaving the other side live", () => {
+    it("keeps player-controlled sides available for GM Ctrl-click", () => {
         const initiatorActor = { id: "initiator1" }; // no active player -> GM is the fallback controller
         const targetActor = { id: "target1", ownership: { player1: 3 } }; // active player controls this one
         (globalThis as Record<string, unknown>).game = {
@@ -284,8 +365,8 @@ describe("per-viewer visual lockout on render", () => {
         expect(initiatorSide.dataset.sr3eLocked).toBeUndefined();
         expect(initiatorSide.querySelector("button")!.disabled).toBe(false);
 
-        expect(targetSide.dataset.sr3eLocked).toBe("true");
-        expect(targetSide.querySelector("button")!.disabled).toBe(true);
+        expect(targetSide.dataset.sr3eLocked).toBe("gm");
+        expect(targetSide.querySelector("button")!.disabled).toBe(false);
     });
 
     it("does not lock the controlling player's own view of their side", () => {

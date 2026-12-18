@@ -12,6 +12,7 @@
 
 import { get } from "svelte/store";
 import { StoreManager } from "../../utilities/StoreManager.svelte";
+import { languageReadWriteRating } from "../skills/languageReadWrite";
 
 export type SkillCategory = "active" | "knowledge" | "language";
 
@@ -46,7 +47,10 @@ type SkillCreationSession = {
     value: number;
     specializations: Array<{ name: string; value: number }>;
     readwrite?: number;
+    readwritePurchases?: ReadWritePurchase[];
 };
+
+type ReadWritePurchase = { previous: number; rating: number; cost: number };
 
 /**
  * Skill spending service for character creation.
@@ -112,13 +116,17 @@ export class SkillSpendingService {
     }
 
     #getReadWriteStore(skill: Item) {
-        return StoreManager.Instance.GetRWStore<number>(skill, "languageSkill.readwrite.value");
+        return StoreManager.Instance.GetRWStore<number>(skill, "languageSkill.readwrite.purchasedValue");
+    }
+
+    #getReadWritePurchasesStore(skill: Item) {
+        return StoreManager.Instance.GetRWStore<ReadWritePurchase[]>(skill, "languageSkill.readwrite.creationPurchases");
     }
 
     // ─── Public API ───────────────────────────────────────────────────────────
 
     /**
-     * Snapshot a skill editor session. Close/X restores this snapshot; thumbs-up drops it.
+     * Snapshot a skill editor session until the editor is closed or the session is cancelled.
      */
     startSession(actor: Actor, skill: Item, category: SkillCategory): void {
         const registry = this.#getSessionStore(actor);
@@ -130,7 +138,10 @@ export class SkillSpendingService {
             value: get(this.#getValueStore(skill, category)) ?? 0,
             specializations: (get(this.#getSpecStore(skill, category)) ?? []).map((spec) => ({ ...spec })),
         };
-        if (category === "language") snapshot.readwrite = get(this.#getReadWriteStore(skill)) ?? 0;
+        if (category === "language") {
+            snapshot.readwrite = get(this.#getReadWriteStore(skill)) ?? 0;
+            snapshot.readwritePurchases = (get(this.#getReadWritePurchasesStore(skill)) ?? []).map(purchase => ({ ...purchase }));
+        }
         registry.update((sessions) => ({ ...sessions, [key]: snapshot }));
     }
 
@@ -155,6 +166,7 @@ export class SkillSpendingService {
         this.#getSpecStore(skill, category).set(snapshot.specializations.map((spec) => ({ ...spec })));
         if (category === "language" && snapshot.readwrite !== undefined) {
             this.#getReadWriteStore(skill).set(snapshot.readwrite);
+            this.#getReadWritePurchasesStore(skill).set(snapshot.readwritePurchases ?? []);
         }
         this.commitSession(actor, skill);
     }
@@ -221,6 +233,45 @@ export class SkillSpendingService {
         poolStore.set(currentPool + refund);
     }
 
+    canIncreaseReadWrite(actor: Actor, skill: Item, linkedAttrRating: number): boolean {
+        const rating = languageReadWriteRating(
+            get(this.#getValueStore(skill, "language")) ?? 0,
+            get(this.#getReadWriteStore(skill)) ?? 0,
+        );
+        return rating < MAX_SKILL_RATING
+            && (get(this.#getPoolStore(actor, "language")) ?? 0) >= this.#increaseCost(rating, linkedAttrRating);
+    }
+
+    increaseReadWrite(actor: Actor, skill: Item, linkedAttrRating: number): void {
+        if (!this.canIncreaseReadWrite(actor, skill, linkedAttrRating)) return;
+        const value = languageReadWriteRating(
+            get(this.#getValueStore(skill, "language")) ?? 0,
+            get(this.#getReadWriteStore(skill)) ?? 0,
+        );
+        const cost = this.#increaseCost(value, linkedAttrRating);
+        const previous = get(this.#getReadWriteStore(skill)) ?? 0;
+        this.#getReadWriteStore(skill).set(value + 1);
+        this.#getReadWritePurchasesStore(skill).update(purchases => [...(purchases ?? []), { previous, rating: value + 1, cost }]);
+        this.#getPoolStore(actor, "language").update(pool => pool - cost);
+    }
+
+    canDecreaseReadWrite(skill: Item): boolean {
+        const language = get(this.#getValueStore(skill, "language")) ?? 0;
+        const value = get(this.#getReadWriteStore(skill)) ?? 0;
+        const purchase = (get(this.#getReadWritePurchasesStore(skill)) ?? []).at(-1);
+        return !!purchase && value === purchase.rating && value > Math.floor(language / 2);
+    }
+
+    decreaseReadWrite(actor: Actor, skill: Item): void {
+        if (!this.canDecreaseReadWrite(skill)) return;
+        const purchasesStore = this.#getReadWritePurchasesStore(skill);
+        const purchases = get(purchasesStore);
+        const purchase = purchases.at(-1)!;
+        this.#getReadWriteStore(skill).set(purchase.previous);
+        purchasesStore.set(purchases.slice(0, -1));
+        this.#getPoolStore(actor, "language").update(pool => pool + purchase.cost);
+    }
+
     /**
      * Delete a skill and refund all spent points to the pool.
      *
@@ -254,6 +305,9 @@ export class SkillSpendingService {
         let refund = 0;
         for (let i = 1; i <= baseRating; i++) {
             refund += i <= linkedAttrRating ? 1 : 2;
+        }
+        if (category === "language") {
+            refund += (get(this.#getReadWritePurchasesStore(skill)) ?? []).reduce((sum, purchase) => sum + purchase.cost, 0);
         }
 
         const poolStore = this.#getPoolStore(actor, category);

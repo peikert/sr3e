@@ -1,7 +1,6 @@
 <script lang="ts">
 import { localize } from "../../../services/utilities";
 import CyberdeckCard from "./CyberdeckCard.svelte";
-import CyberdeckSheet from "./CyberdeckSheet.svelte";
 import MatrixProgramCard from "./MatrixProgramCard.svelte";
 
 const p = $props<{ actor: Actor; cyberdecks: Item[]; programs: Item[] }>();
@@ -17,32 +16,48 @@ async function setJackedIn(deckId: string, jackedIn: boolean): Promise<void> {
 }
 </script>
 
-{#if p.programs.length > 0}
-    <div class="asset-category-container static-full-width matrix-programs-container">
-        <div class="asset-masonry-background-layer"></div>
-        <div class="matrix-program-list">
-            {#each p.programs as program (program.id)}
-                <MatrixProgramCard actor={p.actor} {program} />
-            {/each}
-        </div>
-    </div>
-{/if}
-
-{#if jackedInDeck}
-    <CyberdeckSheet actor={p.actor} deck={jackedInDeck} onUnjack={() => setJackedIn((jackedInDeck as any).id, false)} />
-{:else}
-    <div class="asset-category-container static-full-width matrix-container">
-        <div class="asset-masonry-background-layer"></div>
-        {#if p.cyberdecks.length === 0}
-            <p class="no-margin">{localize(CONFIG.SR3E.INVENTORY.matrixempty)}</p>
-        {:else}
-            <div class="asset-masonry-grid matrix-masonry-grid">
-                {#each p.cyberdecks as deck (deck.id)}
-                    <div class="asset-card-container">
-                        <CyberdeckCard actor={p.actor} {deck} onJackIn={() => setJackedIn(deck.id, true)} />
-                    </div>
+<div class="matrix-tables">
+    {#if p.cyberdecks.length === 0}
+        <p class="no-margin">{localize(CONFIG.SR3E.INVENTORY.matrixempty)}</p>
+    {:else}
+        <table class="skill-list-table matrix-table matrix-deck-table">
+            <colgroup>
+                <col class="matrix-deck-name-col" />
+                <col span="11" />
+                <col class="matrix-deck-actions-col" />
+            </colgroup>
+            <thead>
+                <tr>
+                    <th scope="col">{localize(CONFIG.SR3E.CYBERDECK.cyberdeck)}</th>
+                    {#each ["mpcp", "detectionFactor", "activeMemory", "storageMemory", "bod", "evasion", "sensor", "masking", "hardening", "ioSpeed", "responseIncrease"] as key}
+                        <th scope="col">{localize(CONFIG.SR3E.CYBERDECK[key])}</th>
+                    {/each}
+                    <th scope="col"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {#each (jackedInDeck ? [jackedInDeck] : p.cyberdecks) as deck (deck.id)}
+                    <CyberdeckCard actor={p.actor} {deck} jackedIn={!!jackedInDeck} onJackedInChange={(value) => setJackedIn(deck.id, value)} />
                 {/each}
-            </div>
-        {/if}
-    </div>
-{/if}
+            </tbody>
+        </table>
+    {/if}
+
+    {#if p.programs.length > 0}
+        <table class="skill-list-table matrix-table matrix-program-table">
+            <thead>
+                <tr>
+                    <th scope="col">{localize(CONFIG.SR3E.MATRIX_PROGRAM.matrixprogram)}</th>
+                    <th scope="col">{localize(CONFIG.SR3E.MATRIX_PROGRAM.tnModifier)}</th>
+                    <th scope="col">{localize(CONFIG.SR3E.MATRIX_PROGRAM.size)}</th>
+                    <th scope="col"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {#each p.programs as program (program.id)}
+                    <MatrixProgramCard actor={p.actor} {program} />
+                {/each}
+            </tbody>
+        </table>
+    {/if}
+</div>

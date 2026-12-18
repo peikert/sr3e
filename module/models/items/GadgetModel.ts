@@ -8,6 +8,11 @@ export default class GadgetModel extends foundry.abstract.TypeDataModel<GadgetSc
         required: true,
         initial: "",
       }),
+      category: new StringField({
+        required: true,
+        initial: "",
+      }),
+      quantity: new NumberField({ required: true, initial: 1, integer: true, min: 1 }),
       portability: new EmbeddedDataField(PortabilityModel),
       commodity: new EmbeddedDataField(CommodityModel),
     };
@@ -16,6 +21,8 @@ export default class GadgetModel extends foundry.abstract.TypeDataModel<GadgetSc
 
 type GadgetSchema = {
   type: StringField;
+  category: StringField;
+  quantity: NumberField;
   portability: EmbeddedDataField<typeof PortabilityModel>;
   commodity: EmbeddedDataField<typeof CommodityModel>;
 };

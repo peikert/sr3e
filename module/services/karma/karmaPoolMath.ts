@@ -8,6 +8,12 @@ type KarmaLike = {
 
 type ActorWithItems = { items?: Iterable<{ type: string; system?: unknown }> };
 
+export interface KarmaPoolState {
+    burnedKarma: number;
+    karmaPoolCeiling: number;
+    karmaPoolValue: number;
+}
+
 // Karma pool contributed by lifetime karma alone, before burns.
 export function earnedKarmaPool(lifetimeKarma: number, factor: number): number {
     return Math.floor(Math.max(0, lifetimeKarma) * factor);
@@ -24,6 +30,21 @@ export function resolveBurnedKarma(karma: KarmaLike | undefined, factor: number)
     if (karma?.burnedKarma !== null && karma?.burnedKarma !== undefined) return Math.max(0, karma.burnedKarma);
     const earned = earnedKarmaPool(karma?.lifetimeKarma ?? 0, factor);
     return Math.max(0, earned - (karma?.karmaPoolCeiling ?? earned));
+}
+
+export function recalculateKarmaPoolForMetatype(
+    karma: KarmaLike | undefined,
+    previousFactor: number,
+    nextFactor: number,
+): KarmaPoolState {
+    const burnedKarma = resolveBurnedKarma(karma, previousFactor);
+    const karmaPoolCeilingValue = karmaPoolCeiling(karma?.lifetimeKarma ?? 0, nextFactor, burnedKarma);
+
+    return {
+        burnedKarma,
+        karmaPoolCeiling: karmaPoolCeilingValue,
+        karmaPoolValue: karmaPoolCeilingValue,
+    };
 }
 
 export function getMetatypeKarmaFactor(actor: ActorWithItems): number {

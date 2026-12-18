@@ -17,11 +17,21 @@ onMount(async () => {
 function openSheet() {
     (vehicle as any)?.sheet?.render(true);
 }
+
+function onDragStart(event: DragEvent) {
+    event.dataTransfer?.setData("text/plain", JSON.stringify({ type: "Actor", uuid: vehicleUuid, sr3eGarageVehicle: true }));
+}
+
+function onDoubleClick(event: MouseEvent) {
+    if (event.target instanceof Element && event.target.closest("button, input, select, textarea, label")) return;
+    openSheet();
+}
 </script>
 
 {#if vehicle}
     <!-- svelte-ignore a11y_unknown_aria_attribute -->
-    <div class="asset-card garage-vehicle-card" role="presentation" aria-role="presentation">
+    <div class="asset-card garage-vehicle-card" role="presentation" aria-role="presentation"
+        draggable="true" ondragstart={onDragStart} ondblclick={onDoubleClick}>
         <div class="asset-background-layer"></div>
         <div class="image-mask">
             <img src={vehicle.img} role="presentation" alt={vehicle.name} />

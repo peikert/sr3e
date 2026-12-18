@@ -10,7 +10,7 @@ const isGround = $derived(p.system.vehicleType === "ground");
 const isAviation = $derived(p.system.vehicleType === "aviation");
 </script>
 
-<Foldout label={localize(CONFIG.SR3E.MECHANICAL.performance)}>
+<Foldout label={localize(CONFIG.SR3E.MECHANICAL.performance)} collapsible={false}>
     <div class="stat-grid two-column">
         {#if isGround}
             <LabeledNumberInput key="handlingRoad" label={localize(CONFIG.SR3E.MECHANICAL.handlingRoad)} value={p.system.handlingRoad?.value ?? p.system.handling?.value ?? 0} onUpdate={(v) => p.update("system.handlingRoad.value", v)} />

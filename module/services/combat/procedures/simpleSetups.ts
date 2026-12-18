@@ -1,8 +1,12 @@
-import { resolveLinkedSkill } from "./resolveLinkedSkill";
+import { resolveLinkedSkill, resolveSubSchema, type SkillSystem } from "./resolveLinkedSkill";
+import { improvedSkillDice } from "../itemSpecialEffects";
+import { DICE_POOL_KEYS } from "../dicePoolPermissions";
 import type { DefenseHint, ContestExport, RollState } from "../engine/types";
 import type { Modifier } from "../modifierList";
 import type { VehicleSpeedAdjustmentDirection } from "../vehicleSpeedAdjustment";
 import { tnModifiers as scanTnModifiers } from "../tnModifiers";
+import { availableActorPoolDice } from "../../spells/magicDefenseAccess";
+import { isSorcerySkill } from "../../spells/sorcerySkill";
 
 export type ProcedureSetup = {
     kind: string;
@@ -10,6 +14,8 @@ export type ProcedureSetup = {
     rollState: RollState;
     lockPriority: "simple" | "advanced";
     selfPublish: boolean;
+    // GM-requested hidden roll: the result chat message is whispered to GMs only.
+    whisperToGM?: boolean;
     openRoll?: boolean;
     openTest?: boolean;
     initialPoolKey?: string;
@@ -19,7 +25,16 @@ export type ProcedureSetup = {
     // jacked into a vehicle) — keyed by dicePools key, consumed by the
     // composer's pool-selection flow instead of the raw available value.
     poolAvailableOverrides?: Record<string, number>;
+    sorceryBaseDice?: number;
+    sorceryBonusDice?: number;
     forceControl?: ForceControl;
+    // Selectable weapon fire mode; onChange persists the choice on the item
+    // and returns the setup rebuilt for the new mode.
+    fireModeControl?: FireModeControl;
+    // When set, the roll cannot be confirmed; shown to the player as the reason.
+    blockReason?: string;
+    // Action this roll costs the acting combatant in their current initiative pass.
+    actionCost?: "free" | "simple" | "complex";
     damageLevelControl?: DamageLevelControl;
     // The linked skill's attribute key, for the composer to compute
     // skill-to-attribute defaulting reactively when the player selects
@@ -39,6 +54,10 @@ export type ProcedureSetup = {
     // itemDefaultsOnRoll is true.
     defaultingPreselectedSkillId?: string | null;
     extraOptions?: Record<string, unknown>;
+    matrixLogin?: { runId: string; hostId: string; nodeId: string; deckId: string }
+        | { runId: string; hostId: string; fromHostId: string; deckId: string };
+    matrixHostSearch?: { runId: string; fromHostId: string };
+    matrixResourceSearch?: { runId: string; hostId: string; deckId: string; category: "file" | "device"; query: string };
     exportFn: () => ContestExport;
     defenseHint: DefenseHint | null;
     commitFn: (roll: unknown, actor: unknown) => Promise<void>;
@@ -59,6 +78,12 @@ export type VehicleSpeedAdjustment = {
     // a reroll/bought success only needs to apply (new total - this).
     appliedSuccesses: number;
     maxSpeed: number;
+};
+
+export type FireModeControl = {
+    value: string;
+    options: Array<{ value: string; label: string }>;
+    onChange: (mode: string) => Promise<ProcedureSetup>;
 };
 
 export type ForceControl = {
@@ -84,6 +109,7 @@ type SkillItem = { id: string; type: string; system: Record<string, unknown> };
 type ActorWithItems = {
     system: Record<string, unknown>;
     items: { get?: (id: string) => SkillItem | undefined; contents?: SkillItem[] };
+    getFlag?: (scope: string, key: string) => unknown;
 };
 
 type AttributeMap = Record<string, { value?: number; total?: number; mod?: number }>;
@@ -108,6 +134,7 @@ export function buildSkillSetup(
     const resolved = resolveLinkedSkill(actor, linkedSkillId);
 
     const dice = resolved?.dice ?? 0;
+    const associatedPool = String(((resolved?.skill.system as any)?.activeSkill?.associatedDicePool) ?? "");
     // Flat, symmetric TN — matches buildAttributeSetup. A skill challenge
     // shouldn't be measured against each side's own linked-attribute
     // rating, since the two sides would then be rolling against different
@@ -123,7 +150,12 @@ export function buildSkillSetup(
     }
     mods.push(...scanTnModifiers(actor, "skill", skillId));
 
-    const rollState: RollState = { dice, poolDice: 0, karmaDice: 0, targetNumber: tn, modifiers: mods };
+    const attrs = (actor.system as { attributes?: AttributeMap }).attributes ?? {};
+    const magic = Number(attrs.magic?.total ?? ((attrs.magic?.value ?? 0) + (attrs.magic?.mod ?? 0)));
+    const baseRating = resolved ? Number(resolveSubSchema(resolved.skill.system as SkillSystem).value ?? 0) : 0;
+    const bonusDice = improvedSkillDice(actor as never, skillId, baseRating, magic);
+
+    const rollState: RollState = { dice: dice + bonusDice, poolDice: 0, karmaDice: 0, targetNumber: tn, modifiers: mods };
 
     const baseSkillName = resolved?.skill.name ?? undefined;
     const skillTitle = title ?? baseSkillName ?? "Skill Roll";
@@ -133,6 +165,9 @@ export function buildSkillSetup(
         rollState,
         lockPriority: "simple",
         selfPublish: true,
+        sorceryBaseDice: resolved && isSorcerySkill(resolved.skill) ? resolved.rawDice : undefined,
+        sorceryBonusDice: resolved && isSorcerySkill(resolved.skill) ? bonusDice : undefined,
+        initialPoolKey: DICE_POOL_KEYS.find(key => key.toLowerCase() === associatedPool.toLowerCase()),
         // Defaulting only applies when rolling the base skill directly — a
         // specialization roll is already the most specific rating available
         // (like an attribute, nothing to fall back further from), so it
@@ -195,8 +230,7 @@ export function buildDicePoolSetup(
     poolKey: string,
     title: string,
 ): ProcedureSetup {
-    const pools = (actor.system as { dicePools?: Record<string, { value?: number }> }).dicePools ?? {};
-    const dice = pools[poolKey]?.value ?? 0;
+    const dice = availableActorPoolDice(actor, poolKey);
     const rollState: RollState = { dice, poolDice: 0, karmaDice: 0, targetNumber: 4, modifiers: [] };
 
     return {

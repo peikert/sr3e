@@ -25,12 +25,14 @@ function makeItem(overrides: Partial<{ effects: unknown[]; essenceCost: number; 
 }
 
 let capturedHandler: (document: unknown, options: unknown, userId: string) => Promise<void>;
+let capturedReadyHandler: () => Promise<void>;
 
 beforeEach(() => {
     (globalThis as Record<string, unknown>).Hooks = {
         on: vi.fn((_event: string, handler: typeof capturedHandler) => { capturedHandler = handler; }),
+        once: vi.fn((_event: string, handler: typeof capturedReadyHandler) => { capturedReadyHandler = handler; }),
     };
-    (globalThis as Record<string, unknown>).game = { user: { id: "u1" } };
+    (globalThis as Record<string, unknown>).game = { user: { id: "u1", isGM: false }, actors: { contents: [] } };
     (globalThis as Record<string, unknown>).localize = (key: string) => key;
     (globalThis as Record<string, unknown>).foundry = { utils: { randomID: () => "generated-id" } };
     (globalThis as Record<string, unknown>).Actor = class {};
@@ -61,6 +63,7 @@ describe("registerItemEssenceEffectHook", () => {
         const effectData = (call[1] as Record<string, unknown>[])[0] as { _id: string; changes: Record<string, unknown>[]; flags: { sr3e: { target: string } } };
         expect(effectData.changes).toEqual([
             expect.objectContaining({ key: "system.attributes.essence.mod", type: "add", value: "-2.5" }),
+            expect.objectContaining({ key: "system.attributes.essence.bioIndex.mod", type: "add", value: "-2.5" }),
         ]);
         expect(effectData.flags.sr3e.target).toBe("character");
         expect(effectData.changes[0]?.mode).toBeUndefined();
@@ -113,6 +116,30 @@ describe("registerItemEssenceEffectHook", () => {
         ]);
 
         expect(item.createEmbeddedDocuments).toHaveBeenCalledTimes(1);
+    });
+
+    it("recalculates an existing flagged effect during world startup", async () => {
+        registerItemEssenceEffectHook(ITEM_TYPE, FLAG_KEY, LABEL_TOKEN, FALLBACK_IMG);
+        const existingEffect = {
+            flags: { sr3e: { [FLAG_KEY]: true } },
+            changes: [{ key: "system.attributes.essence.mod", type: "add", value: "-2", priority: 20 }],
+            update: vi.fn().mockResolvedValue(undefined),
+        };
+        const item = makeItem({ effects: [existingEffect], essenceCost: 2.5 });
+        const actor = { name: "Runner", items: { contents: [item] } };
+        (globalThis as Record<string, unknown>).game = {
+            user: { id: "u1", isGM: true },
+            actors: { contents: [actor] },
+        };
+
+        await capturedReadyHandler();
+
+        expect(existingEffect.update).toHaveBeenCalledWith({
+            changes: [
+                { key: "system.attributes.essence.mod", type: "add", value: "-2.5", priority: 20 },
+                { key: "system.attributes.essence.bioIndex.mod", type: "add", value: "-2.5", priority: 20 },
+            ],
+        });
     });
 
     it("ignores items of other types", async () => {

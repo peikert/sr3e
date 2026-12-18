@@ -2,7 +2,20 @@ export const COMMON_KEYS = [
   "min",
   "average",
   "max",
-  "commit"
+  "commit",
+  "endTurn"
+] as const;
+
+export const COMBAT_KEYS = [
+  "free",
+  "simple",
+  "complex",
+  "movement",
+  "resetActions",
+  "noActionsLeft",
+  "run",
+  "walk",
+  "movementExceeded"
 ] as const;
 
 export const MODAL_KEYS = [

@@ -1,7 +1,7 @@
 import { ATTRIBUTES_KEYS, CHARACTER_SHEET_KEYS, CREATION_KEYS, DICE_POOLS_KEYS, GENERAL_KEYS, HEALTH_KEYS, KARMA_KEYS, MOVEMENT_KEYS, PROFILE_KEYS } from "./config/AttributeComponentsConfig";
-import { CHARACTER_KEYS, GMSCREEN_KEYS, ACTOR_TYPE_KEYS } from "./config/ActorConfig";
+import { CHARACTER_KEYS, CREATURE_POWER_KEYS, PROTOTYPE_KEYS, GMSCREEN_KEYS, ACTOR_TYPE_KEYS } from "./config/ActorConfig";
 import { METATYPE_KEYS } from "./config/MetaTypeConfig";
-import { COMMON_KEYS, MODAL_KEYS } from "./config/CommonConfig";
+import { COMMON_KEYS, MODAL_KEYS, COMBAT_KEYS } from "./config/CommonConfig";
 import { SKILL_KEYS } from "./config/SkillConfig";
 import {
   WEAPON_KEYS, COMMODITY_KEYS, PORTABILITY_KEYS,
@@ -27,7 +27,9 @@ import { VEHICLE_CONTROL_RIG_KEYS } from "./config/VehicleControlRigConfig";
 import { CYBERDECK_KEYS } from "./config/CyberdeckConfig";
 import { MATRIX_PROGRAM_KEYS } from "./config/MatrixProgramConfig";
 import { AUGMENTATION_KEYS, AUGMENTATION_CATEGORY_KEYS } from "./config/AugmentationConfig";
+import { ITEM_EFFECT_KEYS } from "./config/ItemEffectConfig";
 import { GUIDE_KEYS } from "./config/GuideConfig";
+import { LOOT_KEYS } from "./config/LootConfig";
 
 const SYSTEM_NAMESPACE = "sr3e";
 
@@ -49,8 +51,11 @@ export const sr3e = {
   ATTRIBUTES: createCategory("attributes", ATTRIBUTES_KEYS),
   CHARACTER_SHEET: createCategory("characterSheet", CHARACTER_SHEET_KEYS),
   CHARACHTER: createCategory("character", CHARACTER_KEYS),
+  CREATURE_POWER: createCategory("creaturePower", CREATURE_POWER_KEYS),
+  PROTOTYPE: createCategory("prototype", PROTOTYPE_KEYS),
   CREATION: createCategory("creation", CREATION_KEYS),
   COMMON: createCategory("common", COMMON_KEYS),
+  COMBAT: createCategory("combat", COMBAT_KEYS),
   DICE_POOLS: createCategory("dicePools", DICE_POOLS_KEYS),
   GENERAL: createCategory("general", GENERAL_KEYS),
   HEALTH: createCategory("health", HEALTH_KEYS),
@@ -113,7 +118,9 @@ export const sr3e = {
   MATRIX_PROGRAM: createCategory("matrixProgram", MATRIX_PROGRAM_KEYS),
   AUGMENTATION: createCategory("augmentation", AUGMENTATION_KEYS),
   AUGMENTATION_CATEGORIES: createCategory("augmentationCategories", AUGMENTATION_CATEGORY_KEYS),
+  ITEM_EFFECTS: createCategory("itemEffects", ITEM_EFFECT_KEYS),
   GUIDE: createCategory("guide", GUIDE_KEYS),
+  LOOT: createCategory("loot", LOOT_KEYS),
 } as const;
 
 export type localizations = typeof sr3e;

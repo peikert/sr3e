@@ -77,26 +77,29 @@ export function computeDamageBoxesFromBaseline(
     track: DamageTrackKey,
     totalBoxes: number,
 ): Record<string, unknown> {
-    if (track === "stun") {
-        const stunValue = Math.min(baseline.stun + totalBoxes, TRACK_MAX);
-        const stunSpill = Math.max(0, baseline.stun + totalBoxes - TRACK_MAX);
-        const physValue = Math.min(baseline.physical + stunSpill, TRACK_MAX);
-        const physSpill = Math.max(0, baseline.physical + stunSpill - TRACK_MAX);
+    return track === "stun"
+        ? computeDamageDistributionFromBaseline(baseline, totalBoxes, 0)
+        : computeDamageDistributionFromBaseline(baseline, 0, totalBoxes);
+}
 
-        return {
-            "system.health.stun.value": stunValue,
-            "system.health.physical.value": physValue,
-            "system.health.overflow.value": baseline.overflow + physSpill,
-        };
-    }
+export function computeDamageDistributionFromBaseline(
+    baseline: HealthBaseline,
+    stunBoxes: number,
+    physicalBoxes: number,
+): Record<string, unknown> {
+    const safeStunBoxes = Math.max(0, Math.floor(stunBoxes));
+    const safePhysicalBoxes = Math.max(0, Math.floor(physicalBoxes));
+    const stunTotal = baseline.stun + safeStunBoxes;
+    const stunSpill = Math.max(0, stunTotal - TRACK_MAX);
+    const physicalTotal = baseline.physical + stunSpill + safePhysicalBoxes;
+    const physicalSpill = Math.max(0, physicalTotal - TRACK_MAX);
 
-    const physValue = Math.min(baseline.physical + totalBoxes, TRACK_MAX);
-    const physSpill = Math.max(0, baseline.physical + totalBoxes - TRACK_MAX);
-
-    return {
-        "system.health.physical.value": physValue,
-        "system.health.overflow.value": baseline.overflow + physSpill,
+    const updates: Record<string, unknown> = {
+        "system.health.physical.value": Math.min(physicalTotal, TRACK_MAX),
+        "system.health.overflow.value": baseline.overflow + physicalSpill,
     };
+    if (safeStunBoxes > 0) updates["system.health.stun.value"] = Math.min(stunTotal, TRACK_MAX);
+    return updates;
 }
 
 // Self-contained variant for callers with nothing else to write in the same
@@ -110,5 +113,17 @@ export async function applyDamageBoxesFromBaseline(
 ): Promise<void> {
     await serializeByKey(`actor-write:${actorKey}`, async () => {
         await actor.update?.(computeDamageBoxesFromBaseline(baseline, track, totalBoxes));
+    });
+}
+
+export async function applyDamageDistributionFromBaseline(
+    actor: DamagedActor,
+    actorKey: string,
+    baseline: HealthBaseline,
+    stunBoxes: number,
+    physicalBoxes: number,
+): Promise<void> {
+    await serializeByKey(`actor-write:${actorKey}`, async () => {
+        await actor.update?.(computeDamageDistributionFromBaseline(baseline, stunBoxes, physicalBoxes));
     });
 }

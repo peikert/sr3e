@@ -3,6 +3,6 @@ export const AMMUNITION_KEYS = [
 ] as const;
 
 export const AMMO_TYPE_KEYS = [
-  "regular", "apds", "explosive", "gel", "capsule",
+  "regular", "apds", "av", "explosive", "exExplosive", "gel", "hollowPoint", "capsule",
   "tracer", "flechette", "incendiary", "tracker",
 ] as const;

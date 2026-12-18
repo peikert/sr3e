@@ -6,15 +6,18 @@
  * - 6–8: Serious  (-3)
  * - 9+:  Deadly   (incapacitated)
  *
- * Stun and physical are competing independent tracks — the higher of the two drives the penalty.
+ * Stun and physical penalties are cumulative (SR3): each track is mapped separately and summed.
  * Kept independent of ElectroCardiogramService so the health penalty still computes when the
  * ECG animation is disabled and no canvas-backed service is constructed.
  */
-export function calculateHealthPenalty(stun: number, physical: number): number {
-	const degree = Math.max(stun, physical);
-	if (degree === 0) return 0;
+function trackPenalty(degree: number): number {
+	if (degree <= 0) return 0;
 	if (degree < 3) return 1;
 	if (degree < 6) return 2;
 	if (degree < 9) return 3;
 	return 4;
+}
+
+export function calculateHealthPenalty(stun: number, physical: number): number {
+	return trackPenalty(stun) + trackPenalty(physical);
 }

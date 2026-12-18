@@ -1,6 +1,6 @@
 import { mount, unmount } from "svelte";
 import SkillCatalogContent from "../../ui/items/SkillCatalogApp.svelte";
-import { escapeHtml } from "../../services/items/itemProvenance";
+import { escapeHtml } from "../../services/utilities";
 import { exportSkillCatalogTsv, importSkillRows, parseSkillsTsv } from "../../services/skills/skillCatalogTsv";
 
 function exportTsv(): void {

@@ -83,10 +83,19 @@ describe("ammoDirectives", () => {
         const d = ammoDirectives(ammoItem("a1", 1, "pistol", "apds") as never);
         expect(d).toContainEqual({ k: "armor.mult.ballistic", v: 0.5 });
     });
-    it("gel converts to stun −2", () => {
+    it("gel is stun with power −1", () => {
         const d = ammoDirectives(ammoItem("a1", 1, "pistol", "gel") as never);
-        expect(d).toContainEqual({ k: "damage.type", v: "s" });
-        expect(d).toContainEqual({ k: "damage.powerAdd", v: -2 });
+        expect(d).toContainEqual({ k: "damage.stun", v: 1 });
+        expect(d).toContainEqual({ k: "damage.powerAdd", v: -1 });
+    });
+    it("explosive +1 power, ex-explosive +2", () => {
+        expect(ammoDirectives(ammoItem("a1", 1, "pistol", "explosive") as never)).toContainEqual({ k: "damage.powerAdd", v: 1 });
+        expect(ammoDirectives(ammoItem("a1", 1, "pistol", "exExplosive") as never)).toContainEqual({ k: "damage.powerAdd", v: 2 });
+    });
+    it("hollow point +1 power and flag", () => {
+        const d = ammoDirectives(ammoItem("a1", 1, "pistol", "hollowPoint") as never);
+        expect(d).toContainEqual({ k: "damage.powerAdd", v: 1 });
+        expect(d).toContainEqual({ k: "special.hollowPoint", v: 1 });
     });
     it("tracer gives attack TN −1", () => {
         const d = ammoDirectives(ammoItem("a1", 1, "pistol", "tracer") as never);

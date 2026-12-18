@@ -47,17 +47,18 @@ const isCharacterCreation = storeManager.GetFlagStore(actor, FLAGS.ACTOR.IS_CHAR
 const attributeLocked = storeManager.GetFlagStore(actor, FLAGS.ACTOR.ATTRIBUTE_ASSIGNMENT_LOCKED, false);
 const isShoppingState = storeManager.GetFlagStore<boolean>(actor, FLAGS.ACTOR.IS_SHOPPING_STATE, false);
 const isEditMode = storeManager.GetFlagStore<boolean>(actor, FLAGS.ACTOR.IS_EDIT_MODE, false);
+const creatureCategory = storeManager.GetRWStore<string>(actor, "creature.category");
 const creationPointsStore = storeManager.GetRWStore<number>(actor, "creation.attributePoints");
 const attrKarmaSession = storeManager.GetShallowStore<{ active: boolean; attrSnapshot: Record<string, number>; stagedDeltas: Record<string, number> }>(
     actor, "shoppingKarmaSession", { active: false, attrSnapshot: {}, stagedDeltas: {} }
 );
 const spendingService = AttributeSpendingService.Instance();
 const isDerivedAttribute = $derived(
-   attributeKey === "reaction" ||
+   (attributeKey === "reaction" && ($creatureCategory ?? "metahuman") === "metahuman") ||
    attributeKey === "essence" ||
    attributeKey === "essence.bioIndex" ||
-   attributeKey === "magic" ||
-   attributeKey === "initiative"
+   (attributeKey === "magic" && ($creatureCategory ?? "metahuman") === "metahuman") ||
+   (attributeKey === "initiative" && ($creatureCategory ?? "metahuman") === "metahuman")
 );
 const canRoll = !readOnly && attributeKey !== "essence" && attributeKey !== "essence.bioIndex";
 const isKarmaMode = $derived($isShoppingState && !$isCharacterCreation && !$isEditMode);
@@ -95,13 +96,16 @@ function canIncrease(): boolean {
 
 function canDecrease(): boolean {
    if (!actor) return false;
-   if ($isEditMode) return !isDerivedAttribute && $attributeValueStore > 1;
+   if ($isEditMode) return !isDerivedAttribute && $attributeValueStore > minimumEditableValue();
    $attrKarmaSession; // reactive dep
    $attributeValueStore;
    if (isKarmaMode) {
       return KarmaSpendingService.Instance().canStageAttrDecrement(actor, attributeKey);
    }
    return spendingService.canDecreaseAttribute(actor, attributeKey);
+}
+function minimumEditableValue(): number {
+   return ($creatureCategory ?? "metahuman") !== "metahuman" && (attributeKey === "magic" || attributeKey === "reaction") ? 0 : 1;
 }
 function increaseAttribute(): void {
    if (!actor) return;
@@ -143,7 +147,7 @@ function onRollClick(e: MouseEvent): void {
 function decreaseAttribute(): void {
    if (!actor) return;
    if ($isEditMode) {
-      if ($attributeValueStore <= 1) return;
+      if ($attributeValueStore <= minimumEditableValue()) return;
       attributeValueStore.set($attributeValueStore - 1);
       return;
    }
@@ -158,6 +162,7 @@ function decreaseAttribute(): void {
 
 <div class="attribute-card">
    <div class="attribute-card-shadow"></div>
+   <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
    <div
       class="attribute-card-outline{canRoll && !$isEditMode ? ' rollable' : ''}"
       role={canRoll && !$isEditMode ? 'button' : undefined}

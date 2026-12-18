@@ -4,26 +4,32 @@ import { localize } from "../../../services/utilities";
 import type { IStoreManager } from "../../../utilities/IStoreManager";
 import { StoreManager } from "../../../utilities/StoreManager.svelte";
 import Foldout from "./Foldout.svelte";
+import SectionSelectionMenu from "./SectionSelectionMenu.svelte";
 import SkillsActive from "./skills/SkillsActive.svelte";
 import SkillsKnowledge from "./skills/SkillsKnowledge.svelte";
 import SkillsLanguage from "./skills/SkillsLanguage.svelte";
-import Inventory from "./inventory/Inventory.svelte";
+import GearTables from "./inventory/GearTables.svelte";
+import RandomInventory from "./inventory/RandomInventory.svelte";
 import Garage from "./Garage.svelte";
 import Matrix from "./Matrix.svelte";
 import Grimoire from "./Grimoire.svelte";
 import Augmentations from "./Augmentations.svelte";
 import ActiveEffectsViewer from "../../common-components/ActiveEffectsViewer.svelte";
 import RatsRace from "./rats-race/RatsRace.svelte";
-import { DOSSIER_TAB_FLAG, type DossierTab, isDossierTab, dossierTabForItem, canShowGrimoireTab } from "./dossierTabs";
+import { DOSSIER_TAB_FLAG, SHOWN_DOSSIER_TABS_FLAG, type DossierTab, isDossierTab, dossierTabForItem, canShowGrimoireTab, isDossierTabShown, isHideableDossierTab, toggleShownDossierTab } from "./dossierTabs";
+import { isMetamagicItem } from "../../../services/spells/metamagic";
 
 let { actor: _actor, section: sectionProp = "main" }: { actor: Actor; section?: "main" | "gear" } = $props();
 const actor = untrack(() => _actor);
 const section = untrack(() => sectionProp);
+const GEAR_TABS = ["inventory", "gadgets", "garage", "ratsrace"];
 const storeManager: IStoreManager = StoreManager.Instance as IStoreManager;
 const tabFlag = section === "gear" ? "gearDossierTab" : DOSSIER_TAB_FLAG;
 const activeTabStore = storeManager.GetFlagStore<DossierTab>(actor, tabFlag, section === "gear" ? "inventory" : "active");
 const magic = storeManager.GetSimpleStatROStore(actor, "attributes.magic");
 const isBurnedOut = storeManager.GetRWStore<boolean>(actor, "attributes.isBurnedOut");
+const isEditMode = storeManager.GetFlagStore<boolean>(actor, "isEditMode", false);
+const shownTabsStore = storeManager.GetFlagStore<string[]>(actor, SHOWN_DOSSIER_TABS_FLAG, []);
 storeManager.Subscribe(actor);
 onDestroy(() => {
    Hooks.off("createItem", createHookId);
@@ -35,6 +41,7 @@ onDestroy(() => {
 let skillItems = $state<any[]>([]);
 let spellItems = $state<Item[]>([]);
 let adeptPowerItems = $state<Item[]>([]);
+let metamagicItems = $state<Item[]>([]);
 let augmentationItems = $state<Item[]>([]);
 let transactionItems = $state<Item[]>([]);
 let magicItems = $state<Item[]>([]);
@@ -49,6 +56,9 @@ function rebuildDossierItems() {
       .sort((a: Item, b: Item) => (a.name ?? "").localeCompare(b.name ?? ""));
    adeptPowerItems = items
       .filter((item: Item) => item.type === "adeptpower")
+      .sort((a: Item, b: Item) => (a.name ?? "").localeCompare(b.name ?? ""));
+   metamagicItems = items
+      .filter(isMetamagicItem)
       .sort((a: Item, b: Item) => (a.name ?? "").localeCompare(b.name ?? ""));
    augmentationItems = items
       .filter((item: Item) => item.type === "augmentation")
@@ -77,7 +87,10 @@ const onItemCreate = (item: Item) => {
    if (!belongsToActor(item)) return;
    const tab = dossierTabForItem(item);
    if (tab === "grimoire" && !canShowGrimoireTab($magic, $isBurnedOut)) return;
-   if (tab && (section === "gear" ? ["inventory", "garage", "ratsrace"].includes(tab) : !["inventory", "garage", "ratsrace"].includes(tab))) {
+   if (tab && isHideableDossierTab(tab) && !isDossierTabShown(tab, $shownTabsStore)) {
+      $shownTabsStore = toggleShownDossierTab($shownTabsStore, tab, true);
+   }
+   if (tab && (section === "gear" ? GEAR_TABS.includes(tab) : !GEAR_TABS.includes(tab))) {
       $activeTabStore = tab;
    }
 };
@@ -99,21 +112,45 @@ const languageSkills = $derived(bySkillType("language"));
 const isAwakened = $derived(canShowGrimoireTab($magic, $isBurnedOut));
 const hasCyberdeck = $derived(cyberdeckItems.length > 0);
 const hasMatrixTab = $derived(hasCyberdeck || matrixProgramItems.length > 0);
-const hasAugmentationsTab = true;
+const hasAugmentationsTab = $derived(isDossierTabShown("augmentations", $shownTabsStore));
+const hasGrimoireTab = $derived(isAwakened && isDossierTabShown("grimoire", $shownTabsStore));
+const tabMenuOptions = $derived([
+   ...(isAwakened ? [{ key: "grimoire", label: "Grimoire", checked: isDossierTabShown("grimoire", $shownTabsStore) }] : []),
+   {
+      key: "augmentations",
+      label: localize(CONFIG.SR3E.INVENTORY.augmentations),
+      checked: isDossierTabShown("augmentations", $shownTabsStore),
+   },
+]);
+
+function toggleTabVisibility(key: string) {
+   if (key !== "grimoire" && key !== "augmentations") return;
+   $shownTabsStore = toggleShownDossierTab($shownTabsStore, key, !isDossierTabShown(key, $shownTabsStore));
+}
 
 $effect(() => {
-   const isGearTab = ["inventory", "garage", "ratsrace"].includes($activeTabStore);
+   const isGearTab = GEAR_TABS.includes($activeTabStore);
    if (!isDossierTab($activeTabStore) || (section === "gear" ? !isGearTab : isGearTab)) {
       $activeTabStore = section === "gear" ? "inventory" : "active";
    }
-   if (!isAwakened && $activeTabStore === "grimoire") $activeTabStore = "active";
+   if (!hasGrimoireTab && $activeTabStore === "grimoire") $activeTabStore = "active";
    if (!hasMatrixTab && $activeTabStore === "matrix") $activeTabStore = "active";
    if (!hasAugmentationsTab && $activeTabStore === "augmentations") $activeTabStore = "active";
 });
 </script>
 
-<Foldout label={section === "gear" ? localize(CONFIG.SR3E.CHARACTER_SHEET.gear) : "Dossier"} collapsible={false}>
-   <div class="skills-component">
+<Foldout label={section === "gear" ? localize(CONFIG.SR3E.CHARACTER_SHEET.gear) : "Dossier"} collapsible={false} hideHeader={section === "gear"}>
+   {#snippet headerActions()}
+      {#if section === "main" && $isEditMode}
+         <SectionSelectionMenu
+            label="Customize display"
+            hint="Choose which optional tabs are shown in the dossier."
+            options={tabMenuOptions}
+            onToggle={toggleTabVisibility}
+         />
+      {/if}
+   {/snippet}
+   <div class="skills-component" class:gear-section={section === "gear"}>
       <div class="skills-register">
          {#if section === "main"}
          <button
@@ -134,7 +171,7 @@ $effect(() => {
             class:active={$activeTabStore === "language"}
             onclick={() => ($activeTabStore = "language")}
          ><span>Language</span></button>
-         {#if isAwakened}
+         {#if hasGrimoireTab}
             <button
                type="button"
                class="skills-register-tab"
@@ -167,6 +204,8 @@ $effect(() => {
          {:else}
             <button type="button" class="skills-register-tab" class:active={$activeTabStore === "inventory"}
                onclick={() => ($activeTabStore = "inventory")}><span>{localize(CONFIG.SR3E.INVENTORY.inventory)}</span></button>
+            <button type="button" class="skills-register-tab" class:active={$activeTabStore === "gadgets"}
+               onclick={() => ($activeTabStore = "gadgets")}><span>{localize(CONFIG.SR3E.ITEM_TYPES.gadget)}</span></button>
             <button type="button" class="skills-register-tab" class:active={$activeTabStore === "garage"}
                onclick={() => ($activeTabStore = "garage")}><span>{localize(CONFIG.SR3E.INVENTORY.garage)}</span></button>
             <button type="button" class="skills-register-tab" class:active={$activeTabStore === "ratsrace"}
@@ -181,10 +220,13 @@ $effect(() => {
                <SkillsKnowledge {actor} skills={knowledgeSkills} />
             {:else if $activeTabStore === "language"}
                <SkillsLanguage {actor} skills={languageSkills} />
-            {:else if $activeTabStore === "grimoire" && isAwakened}
-               <Grimoire {actor} items={[...spellItems, ...adeptPowerItems]} />
+            {:else if $activeTabStore === "grimoire" && hasGrimoireTab}
+               <Grimoire {actor} items={[...spellItems, ...adeptPowerItems, ...metamagicItems]} />
             {:else if section === "gear" && $activeTabStore === "inventory"}
-               <Inventory {actor} />
+               <RandomInventory {actor} />
+               <GearTables {actor} categoryKeys={["weapon", "ammunition", "wearable", "focus", "tech"]} showWeight />
+            {:else if section === "gear" && $activeTabStore === "gadgets"}
+               <GearTables {actor} categoryKeys={["gadget"]} emptyText="No gadgets yet." />
             {:else if section === "gear" && $activeTabStore === "garage"}
                <Garage {actor} />
             {:else if $activeTabStore === "matrix" && hasMatrixTab}

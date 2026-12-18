@@ -29,6 +29,7 @@ const pendingBothDone = new Map<string, (finalFlag: unknown) => void>();
 // only by a full page refresh, which wipes this in-memory module state.
 const resolvedResponses = new Map<string, RollSnapshot>();
 const resolvedBothDone = new Map<string, unknown>();
+const gmControlledActors = new Map<string, number>();
 
 const ABORT_SENTINEL = "__aborted" as const;
 
@@ -212,7 +213,7 @@ export function countSuccesses(rollData: RollSnapshot): number {
     const tn = rollData.options.targetNumber ?? 0;
     return (rollData.terms as Array<{ results?: Array<{ active?: boolean; result?: number }> }>)
         .flatMap(t => t.results ?? [])
-        .filter(r => r.active !== false && (r.result ?? 0) >= tn)
+        .filter(r => r.active !== false && (r.total ?? r.result ?? 0) >= tn)
         .length;
 }
 
@@ -260,8 +261,36 @@ export function resolveControllingUser(actor: SR3EActor): (FoundryUser & Record<
 // their own actor — and is naturally denied once a player is online.
 export function canCurrentUserActFor(actor: SR3EActor | null): boolean {
     if (typeof game === "undefined" || !game.user || !actor) return false;
+    const actorId = (actor as unknown as { id?: string }).id;
+    const isGM = Boolean((game.user as unknown as { isGM?: boolean }).isGM);
+    if (isGM && actorId && gmControlledActors.has(actorId)) return true;
     const controller = resolveControllingUser(actor);
     return controller?.id === (game.user as unknown as { id?: string }).id;
+}
+
+export function withGMActorControl<T>(actorIds: string[], action: () => T | Promise<T>): T | Promise<T> {
+    const isGM = typeof game !== "undefined" && Boolean((game.user as unknown as { isGM?: boolean } | undefined)?.isGM);
+    if (!isGM) return action();
+
+    const ids = [...new Set(actorIds.filter(Boolean))];
+    ids.forEach(id => gmControlledActors.set(id, (gmControlledActors.get(id) ?? 0) + 1));
+    const release = () => ids.forEach(id => {
+        const count = gmControlledActors.get(id) ?? 0;
+        if (count <= 1) gmControlledActors.delete(id);
+        else gmControlledActors.set(id, count - 1);
+    });
+
+    try {
+        const result = action();
+        if (result && typeof (result as Promise<T>).then === "function") {
+            return Promise.resolve(result).finally(release);
+        }
+        release();
+        return result;
+    } catch (error) {
+        release();
+        throw error;
+    }
 }
 
 // Render-time check for chatMessageHTML's hook: is the CURRENT viewer locked
@@ -284,4 +313,5 @@ export function _resetForTest(): void {
     pendingBothDone.clear();
     resolvedResponses.clear();
     resolvedBothDone.clear();
+    gmControlledActors.clear();
 }

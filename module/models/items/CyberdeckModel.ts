@@ -1,5 +1,6 @@
 import CommodityModel from "./item-components/Commodity";
 import PortabilityModel from "./item-components/Portability";
+import { deckDetectionFactor } from "../../ui/items/cyberdeckCalculations";
 
 type CyberdeckSchema = {
   mpcp: NumberField;
@@ -9,6 +10,7 @@ type CyberdeckSchema = {
     masking: NumberField;
     sensor: NumberField;
   }>;
+  personaImage: StringField;
   sleazeRating: NumberField;
   essenceCost: NumberField;
   stats: SchemaField<{
@@ -31,6 +33,14 @@ type CyberdeckSchema = {
 };
 
 export default class CyberdeckModel extends foundry.abstract.TypeDataModel<CyberdeckSchema, BaseItem> {
+  prepareDerivedData(this: foundry.abstract.TypeDataModel.PrepareDerivedDataThis<CyberdeckModel>): void {
+    super.prepareDerivedData();
+    const deck = this.parent as Item;
+    const actor = deck.parent;
+    const programs = actor instanceof Actor ? actor.items : [];
+    this.derived.detectionFactor = deckDetectionFactor(deck, programs);
+  }
+
   static defineSchema(): CyberdeckSchema {
     return {
       mpcp: ratingField(1),
@@ -40,6 +50,7 @@ export default class CyberdeckModel extends foundry.abstract.TypeDataModel<Cyber
         masking: ratingField(0),
         sensor: ratingField(0),
       }),
+      personaImage: new StringField({ required: true, initial: "" }),
       sleazeRating: ratingField(0),
       essenceCost: new NumberField({ required: true, initial: 0 }),
       stats: new SchemaField({

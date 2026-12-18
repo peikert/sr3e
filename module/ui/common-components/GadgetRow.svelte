@@ -54,7 +54,7 @@ async function onDetach() {
         name: gadgetFlags.name ?? "Gadget",
         img: gadgetFlags.img ?? "icons/svg/mystery-man.svg",
         type: "gadget",
-        system: { type: targetItemType, commodity: gadgetFlags.commodity ?? {} },
+        system: { type: targetItemType, quantity: 1, commodity: gadgetFlags.commodity ?? {}, portability: gadgetFlags.portability ?? {} },
         effects: clonedEffects,
     }], { render: false });
     if (!created) return;

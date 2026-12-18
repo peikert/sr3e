@@ -13,9 +13,11 @@ type ProfileSchema = {
   notes: StringField;
   connections: ArrayField<SchemaField<{
     name: StringField;
+    category: StringField;
     connection: NumberField;
     loyalty: NumberField;
     notes: StringField;
+    journalUuid: StringField;
   }>>;
 };
 
@@ -38,7 +40,7 @@ export default class ProfileModel extends foundry.abstract.DataModel<
       ),
       metaType: new StringField({
         required: false,
-        initial: "",
+        initial: "Human",
       }),
       realName: new StringField({
         required: false,
@@ -83,9 +85,11 @@ export default class ProfileModel extends foundry.abstract.DataModel<
       }),
       connections: new ArrayField(new SchemaField({
         name: new StringField({ required: false, initial: "" }),
+        category: new StringField({ required: false, initial: "" }),
         connection: new NumberField({ required: false, integer: true, min: 0, initial: 1 }),
         loyalty: new NumberField({ required: false, integer: true, min: 0, initial: 1 }),
         notes: new StringField({ required: false, initial: "" }),
+        journalUuid: new StringField({ required: false, initial: "" }),
       }), {
         required: true,
         initial: [],

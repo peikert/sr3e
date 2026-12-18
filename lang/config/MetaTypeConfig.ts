@@ -4,4 +4,12 @@ export const METATYPE_KEYS = [
   "height",
   "weight",
   "priority",
+  "modifiers",
+  "effects",
+  "lowLight",
+  "thermographic",
+  "dermalBallistic",
+  "dermalImpact",
+  "reachArmed",
+  "reachUnarmed",
 ] as const;

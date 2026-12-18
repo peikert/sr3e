@@ -154,16 +154,36 @@
 
 }
 
-#sidebar #items .directory-list .folder > .subdirectory {
+.skill-table-name-button,
+.gear-cell-action {
+   max-width: 100%;
+   min-height: 2rem;
+   height: auto;
+   padding: 0.25rem 0.75rem;
+   justify-content: flex-start;
+   text-align: left;
+   white-space: normal;
+   overflow-wrap: anywhere;
+}
+
+#sidebar .directory-list .folder > .subdirectory {
    margin-left: 0.65rem;
    padding-left: 0.5rem;
    border-left: 2px solid rgba(0, 255, 200, 0.35);
    background: rgba(0, 0, 0, 0.16);
 }
 
-#sidebar #items .directory-list .folder > .subdirectory > .directory-item {
+#sidebar .directory-list .folder > .subdirectory > .directory-item {
    margin-left: 0.25rem;
    border-bottom: 1px solid rgba(117, 168, 160, 0.16);
+}
+
+#navigation {
+   margin-right: 0.5rem;
+}
+
+#ui-left #scene-controls {
+   margin-top: calc(var(--control-size) + 8px);
 }
 
 header.window-header h1.window-title {

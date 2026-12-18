@@ -7,6 +7,7 @@ const p = $props<{
 	label: string;
 	open?: boolean;
 	collapsible?: boolean;
+	hideHeader?: boolean;
 	children: Snippet;
 	headerActions?: Snippet;
 }>();
@@ -21,6 +22,9 @@ function cubicInOut(t: number): number {
 function toggle() { isOpen = !isOpen; }
 </script>
 
+{#if p.hideHeader}
+	{@render p.children()}
+{:else}
 {#if collapsible}
 	<h1 class="section-foldout">
 		<button type="button" class="section-foldout__toggle" onclick={toggle}>
@@ -51,4 +55,5 @@ function toggle() { isOpen = !isOpen; }
 	>
 		{@render p.children()}
 	</div>
+{/if}
 {/if}

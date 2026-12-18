@@ -78,7 +78,7 @@ function makeTarget(id = "def1") {
 // are what computeFinalNetSuccesses acts on, so tests can override them
 // directly to simulate a reroll's outcome without a real UI round-trip.
 function completeContest(overrides: Partial<{ initiatorResults: unknown[]; targetResults: unknown[] }> = {}): void {
-    const flagArg = chatMessageCreate.mock.calls[0]?.[0]?.flags?.sr3e?.contestOutcome as ContestOutcomeFlag;
+    const flagArg = chatMessageCreate.mock.calls.at(-1)?.[0]?.flags?.sr3e?.contestOutcome as ContestOutcomeFlag;
     const finalFlag: ContestOutcomeFlag = {
         ...flagArg,
         initiator: { ...flagArg.initiator, results: (overrides.initiatorResults as never) ?? flagArg.initiator.results, done: true },
@@ -88,6 +88,45 @@ function completeContest(overrides: Partial<{ initiatorResults: unknown[]; targe
 }
 
 describe("executeContestedFlow", () => {
+    it("uses each spell target's own shielding modifier", async () => {
+        const first = makeTarget("one");
+        const second = makeTarget("two");
+        const protector = {
+            system: { attributes: { initiationGrade: { total: 3 } } },
+            getFlag: () => ({ spellDefense: null, shielding: { tokenUuids: ["Scene.s1.Token.one"], sorcery: 2, spellPool: 2 }, sorcerySpent: 0 }),
+        };
+        (game as unknown as { actors: unknown }).actors = {
+            get: (id: string) => actorsById.get(id),
+            *[Symbol.iterator]() { yield protector; },
+        };
+        const ctx = { ...exportCtx(), familyKey: "spellcasting", next: { kind: "spell-resistance", ui: {}, args: { force: 4 } } };
+        const s: ProcedureSetup = { ...setup(), kind: "spellcasting", exportFn: () => ctx };
+        const run = executeContestedFlow(s, s.rollState, roll, actor(), [first, second]);
+        const socket = (game as unknown as { socket: { emit: ReturnType<typeof vi.fn> } }).socket;
+        const response = { terms: [], options: { targetNumber: 4 }, meta: { flavor: "", procedureKind: "spell-resistance" } };
+        await new Promise(resolve => setTimeout(resolve, 0));
+        const firstStub = socket.emit.mock.calls.find(call => call[1].type === "contestStub")![1].stub;
+        expect(firstStub.initiatorRoll.options.targetNumber).toBe(7);
+        deliverResponse(firstStub.contestId, response);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        completeContest();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        const secondStub = socket.emit.mock.calls.filter(call => call[1].type === "contestStub")[1]![1].stub;
+        expect(secondStub.initiatorRoll.options.targetNumber).toBe(4);
+        deliverResponse(secondStub.contestId, response);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        completeContest();
+        await run;
+    });
+
+    // Firearm attacks with damage first post an attacker-only message; the
+    // attacker confirming it (Done) is what triggers the defender prompt.
+    async function confirmAttackPhase(): Promise<void> {
+        await new Promise(r => setTimeout(r, 0));
+        completeContest();
+        await new Promise(r => setTimeout(r, 0));
+    }
+
     it("commitFn called with no targets", async () => {
         const fn = vi.fn().mockResolvedValue(undefined);
         await executeContestedFlow(setup(fn), setup(fn).rollState, roll, actor(), []);
@@ -121,7 +160,7 @@ describe("executeContestedFlow", () => {
         const target = makeTarget();
 
         const runPromise = executeContestedFlow(s, s.rollState, roll, actor(), [target], { promptResistanceFn: resistFn });
-        await new Promise(r => setTimeout(r, 0));
+        await confirmAttackPhase();
 
         const emitCalls = ((game as Record<string, unknown>).socket as { emit: ReturnType<typeof vi.fn> }).emit.mock.calls;
         if (emitCalls.length > 0) {
@@ -144,7 +183,7 @@ describe("executeContestedFlow", () => {
         const target = makeTarget();
 
         const runPromise = executeContestedFlow(s, s.rollState, roll, actor(), [target], { promptResistanceFn: resistFn });
-        await new Promise(r => setTimeout(r, 0));
+        await confirmAttackPhase();
 
         const emitCalls = ((game as Record<string, unknown>).socket as { emit: ReturnType<typeof vi.fn> }).emit.mock.calls;
         if (emitCalls.length > 0) {
@@ -161,13 +200,13 @@ describe("executeContestedFlow", () => {
     it("attacker initially loses but rerolls to a net success before Done → promptResistanceFn IS called", async () => {
         const resistFn = vi.fn().mockResolvedValue(undefined);
         const ctx = exportCtx();
-        ctx.damage = { power: 5 } as never;
+        ctx.damage = { power: 5, damageType: "m", levelDelta: 0, attackTNAdd: 0, resistTNAdd: 0, armorUse: "ballistic", armorMult: { ballistic: 1, impact: 1 }, notes: [] } as never;
 
         const s: ProcedureSetup = { ...setup(), exportFn: () => ctx };
         const target = makeTarget();
 
         const runPromise = executeContestedFlow(s, s.rollState, roll, actor(), [target], { promptResistanceFn: resistFn });
-        await new Promise(r => setTimeout(r, 0));
+        await confirmAttackPhase();
 
         // Defender rolls better than the attacker's initial 2 successes.
         const emitCalls = ((game as Record<string, unknown>).socket as { emit: ReturnType<typeof vi.fn> }).emit.mock.calls;

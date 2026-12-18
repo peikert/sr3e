@@ -11,6 +11,16 @@ type HealthSchema = {
 export default class HealthModel extends foundry.abstract.DataModel<
   HealthSchema
 > {
+  get stunBar(): { value: number; max: number } {
+    const { stun } = this.toObject();
+    return { value: Math.max(0, 10 - stun.value), max: 10 };
+  }
+
+  get physicalBar(): { value: number; max: number } {
+    const { physical } = this.toObject();
+    return { value: Math.max(0, 10 - physical.value), max: 10 };
+  }
+
   static defineSchema(): HealthSchema {
     return {
       stun: new EmbeddedDataField(SimpleStat),

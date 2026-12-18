@@ -22,9 +22,9 @@ function confirm() {
 </script>
 
 <div class="form-group">
-    <label>{localize(CONFIG.SR3E.MAGIC.powerPoints)}</label>
+    <label for="buy-pp-qty">{localize(CONFIG.SR3E.MAGIC.powerPoints)}</label>
     <div class="form-fields">
-        <input type="number" min="0" max={maxAffordable} bind:value={quantity} />
+        <input id="buy-pp-qty" type="number" min="0" max={maxAffordable} bind:value={quantity} />
     </div>
 </div>
 <p class="hint">{cost} / {goodKarma} Good Karma</p>

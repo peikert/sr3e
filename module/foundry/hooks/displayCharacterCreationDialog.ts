@@ -5,6 +5,8 @@
 
 import { CharacterCreationApp } from "../../sheets/actors/CharacterCreationApp";
 import { CharacterCreationService } from "../../services/character-creation/CharacterCreationService";
+import { configkeys } from "../../../types/configuration-keys";
+import { FLAGS } from "../../constants/flags";
 import type SR3EActor from "../../documents/SR3EActor";
 
 /**
@@ -122,7 +124,7 @@ function buildCharacterCreateOptions(options: object): Record<string, unknown> {
 	return createOptions;
 }
 
-function buildCharacterCreateData(
+export function buildCharacterCreateData(
 	data: Record<string, unknown>,
 	result: Record<string, unknown>,
 	userId: string,
@@ -130,11 +132,16 @@ function buildCharacterCreateData(
 	const ownership = ((data.ownership as Record<string, unknown> | undefined) ?? {});
 	const ownershipLevels = (ownership as Record<string, unknown>);
 	const ownerLevel = (CONST as any)?.DOCUMENT_OWNERSHIP_LEVELS?.OWNER ?? 3;
+	const prototypeToken = readNestedRecord(data, "prototypeToken");
 
 	return {
 		...data,
 		type: "character",
 		...(typeof result.img === "string" && result.img.length > 0 ? { img: result.img } : {}),
+		prototypeToken: {
+			...prototypeToken,
+			actorLink: true,
+		},
 		ownership: {
 			...ownershipLevels,
 			[userId]: ownerLevel,
@@ -216,6 +223,17 @@ async function showCharacterCreationDialog(creationId: string): Promise<void> {
 		const creationService = CharacterCreationService.Instance();
 		await creationService.ensureDefaultItemsExist();
 
+		const mode = await askCreationMode();
+		if (!mode) {
+			console.log("SR3E | Character creation canceled");
+			return;
+		}
+
+		if (mode === "free") {
+			await createFreeCharacter(data as Record<string, unknown>, options, userId);
+			return;
+		}
+
 		const result = await runCharacterCreationDialog(data.name || "New Character");
 
 		if (result) {
@@ -270,6 +288,44 @@ async function showCharacterCreationDialog(creationId: string): Promise<void> {
 	} finally {
 		pendingCreations.delete(creationId);
 	}
+}
+
+async function askCreationMode(): Promise<"free" | "priority" | null> {
+	const de = game.i18n?.lang === "de";
+	const result = await (foundry.applications.api.DialogV2 as any).wait({
+		window: { title: de ? "Charaktererstellung" : "Character Creation" },
+		content: `<p>${de ? "Wie soll der Charakter erstellt werden?" : "How should the character be created?"}</p>`,
+		rejectClose: false,
+		buttons: [
+			{ action: "free", label: de ? "Frei" : "Free", default: true },
+			{ action: "priority", label: de ? "Nach Prioritätensystem" : "Priority system" },
+		],
+	});
+	return result === "free" || result === "priority" ? result : null;
+}
+
+/**
+ * Free creation: no point pools and no initialization; the actor opens in edit mode
+ * so every value can be set manually.
+ */
+async function createFreeCharacter(
+	data: Record<string, unknown>,
+	options: object,
+	userId: string,
+): Promise<void> {
+	const createData = buildCharacterCreateData(data, {}, userId);
+	const created = (await Actor.create([createData], buildCharacterCreateOptions(options))) as
+		| SR3EActor[]
+		| SR3EActor
+		| null;
+	const actor = Array.isArray(created) ? created[0] : created;
+	if (!actor) return;
+
+	await actor.setFlag(configkeys.sr3e, FLAGS.ACTOR.EDIT_MODE_ALLOWED, true);
+	await actor.setFlag(configkeys.sr3e, FLAGS.ACTOR.IS_EDIT_MODE, true);
+	await actor.setFlag(configkeys.sr3e, FLAGS.ACTOR.IS_CHARACTER_CREATION, false);
+
+	(actor as any).sheet?.render(true);
 }
 
 async function runCharacterCreationDialog(actorName: string): Promise<any | null> {

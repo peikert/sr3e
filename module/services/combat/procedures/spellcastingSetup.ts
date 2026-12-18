@@ -4,6 +4,9 @@ import { addSustainedSpell, sustainingTnPenalty } from "../../spells/sustainedSp
 import type { Modifier } from "../modifierList";
 import type { PoolOption, ProcedureSetup } from "./simpleSetups";
 import { resolveLinkedSkill } from "./resolveLinkedSkill";
+import { availablePoolDice } from "../poolAvailability";
+import { isSorcerySkill, resolveSorcerySkill } from "../../spells/sorcerySkill";
+import { availableSorceryDice } from "../../spells/magicDefenseAccess";
 
 type ActorLike = {
     id?: string;
@@ -20,8 +23,6 @@ type ItemLike = {
     system: Record<string, any>;
     getFlag?: (scope: string, key: string) => unknown;
 };
-
-const SORCERY = "sorcery";
 
 export function buildSpellcastingSetup(actor: ActorLike, spell: ItemLike): ProcedureSetup {
     const castingSkill = resolveCastingSkill(actor, spell);
@@ -70,6 +71,8 @@ export function buildSpellcastingSetup(actor: ActorLike, spell: ItemLike): Proce
         rollState: { dice: castingSkill?.dice ?? 0, poolDice: 0, karmaDice: 0, targetNumber: target.targetNumber, modifiers },
         lockPriority: "advanced",
         selfPublish: true,
+        sorceryBaseDice: castingSkill?.sorceryBaseDice,
+        actionCost: "complex",
         initialPoolKey: "spell",
         poolOptions: focusOptions,
         forceControl: { value: learnedForce, min: 1, max: learnedForce },
@@ -137,24 +140,21 @@ function learnedForceMax(value: unknown): number {
     return Math.max(1, learned);
 }
 
-function resolveCastingSkill(actor: ActorLike, spell: ItemLike): { id: string; dice: number } | null {
+function resolveCastingSkill(actor: ActorLike, spell: ItemLike): { id: string; dice: number; sorceryBaseDice?: number } | null {
     const linkedSkillId = String(spell.system?.linkedSkillId ?? "").trim();
     if (linkedSkillId) {
         const resolved = resolveLinkedSkill(actor as never, linkedSkillId);
-        if (resolved) return { id: resolved.skillId, dice: resolved.dice };
+        if (resolved) return {
+            id: resolved.skillId,
+            dice: resolved.dice,
+            sorceryBaseDice: isSorcerySkill(resolved.skill) ? resolved.rawDice : undefined,
+        };
     }
 
-    return findSorcerySkill(actor);
-}
-
-function findSorcerySkill(actor: ActorLike): { id: string; dice: number } | null {
-    const skill = actorItems(actor).find(item =>
-        item.type === "skill" &&
-        String(item.name ?? "").trim().toLowerCase() === SORCERY
-    );
-    if (!skill) return null;
-    const sub = skill.system?.[`${skill.system?.skillType ?? "active"}Skill`] ?? {};
-    return { id: skill.id ?? "", dice: Number(sub.value ?? 0) };
+    const sorcery = resolveSorcerySkill(actorItems(actor));
+    if (!sorcery) return null;
+    const skill = actorItems(actor).find(item => item.id === sorcery.id);
+    return skill ? { ...sorcery, dice: availableSorceryDice(actor, skill, sorcery.dice), sorceryBaseDice: sorcery.dice } : sorcery;
 }
 
 function spellTarget(spell: ItemLike): { targetNumber: number; modifiers: Modifier[]; payload: Record<string, unknown> } {
@@ -229,7 +229,7 @@ function eligibleFocusOptions(actor: ActorLike, spell: ItemLike): PoolOption[] {
                 key: `focus:${item.id}`,
                 itemId: item.id,
                 label: item.name ?? "Focus",
-                available: Math.max(0, force - spent),
+                available: availablePoolDice(force, spent),
                 source: "item" as const,
             };
         })

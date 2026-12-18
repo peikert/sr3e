@@ -51,6 +51,20 @@ describe("computeDefaulting", () => {
         expect(r.mods[0]?.poolCap).toBe(2); // floor(base skill rating 4 / 2)
     });
 
+    it("does not use reserved sorcery dice when defaulting to sorcery or a specialization", () => {
+        const mage = {
+            ...actor(),
+            getFlag: () => ({
+                spellDefense: [{ tokenUuid: "token", sorcery: 3, spellPool: 2 }],
+                shielding: null,
+                sorcerySpent: 0,
+            }),
+        };
+        const sorcery = { ...skill(8, [10]), type: "skill", name: "Sorcery" };
+        expect(computeDefaulting(sorcery, null, null, mage, 4, []).dice).toBe(5);
+        expect(computeDefaulting(sorcery, 0, null, mage, 4, []).dice).toBe(7);
+    });
+
     it("pre-default TN ≥ 8 guard → none", () => {
         const r = computeDefaulting(skill(4), null, null, actor(), 8, []);
         expect(r.mode).toBe("none");

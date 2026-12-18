@@ -8,6 +8,7 @@
     import { SkillSpendingService } from "../../../services/character-creation/SkillSpendingService";
     import type { SkillCategory } from "../../../services/character-creation/SkillSpendingService";
     import { KarmaSpendingService } from "../../../services/karma/KarmaSpendingService";
+    import { languageReadWriteRating } from "../../../services/skills/languageReadWrite";
     import Image from "../../common-components/Image.svelte";
     import ItemSheetWrapper from "../../common-components/ItemSheetWrapper.svelte";
     import ItemSheetComponent from "../../common-components/ItemSheetComponent.svelte";
@@ -36,11 +37,13 @@
     const isKarmaMode = derived([isShoppingState, isCreation, isEditMode], ([$s, $c, $e]) => $s && !$c && !$e);
 
     const valueStore = storeManager.GetRWStore<number>(skill, "languageSkill.value");
-    const readwriteStore = storeManager.GetRWStore<number>(skill, "languageSkill.readwrite.value");
+    const readwriteStore = storeManager.GetRWStore<number>(skill, "languageSkill.readwrite.purchasedValue");
     const specializationsStore = storeManager.GetRWStore<Array<{ name: string; value: number }>>(skill, "languageSkill.specializations");
     const goodKarmaStore = storeManager.GetRWStore<number>(actor, "karma.goodKarma");
     const attrKarmaSession = storeManager.GetShallowStore<{ active: boolean; stagedSpent: number }>(actor, "shoppingKarmaSession", { active: false, stagedSpent: 0 });
-    const skillKarmaRegistry = storeManager.GetShallowStore<Record<string, { stagedSpent: number; snapshot: { value: number } }>>(actor, "skillKarmaRegistry", {});
+    const skillKarmaRegistry = storeManager.GetShallowStore<Record<string, import("../../../services/karma/KarmaSpendingService").SkillSession>>(actor, "skillKarmaRegistry", {});
+    const languagePointsStore = storeManager.GetRWStore<number>(actor, "creation.languagePoints");
+    const readwritePurchasesStore = storeManager.GetRWStore<Array<{ previous: number; rating: number; cost: number }>>(skill, "languageSkill.readwrite.creationPurchases");
 
     const remainingKarma = $derived(
         ($goodKarmaStore ?? 0)
@@ -67,12 +70,17 @@
         return remainingKarma < karmaService.calcSpecCost(spec.value + 1, linkedAttrRating, IS_ACTIVE);
     }));
 
-    const readWrite = $derived($valueStore <= 1 ? 0 : Math.floor($valueStore / 2));
+    const readWrite = $derived(languageReadWriteRating($valueStore, $readwriteStore));
     const disableControls = $derived($isCreation && $specializationsStore.length > 0);
-
-    $effect(() => {
-        readwriteStore.set($valueStore <= 1 ? 0 : Math.floor($valueStore / 2));
-    });
+    const canIncreaseReadWrite = $derived($isEditMode || ($isKarmaMode
+        ? remainingKarma >= karmaService.calcSkillCost(readWrite + 1, linkedAttrRating, false)
+        : $isCreation && readWrite < 6 && $languagePointsStore >= (readWrite < linkedAttrRating ? 1 : 2)));
+    const canDecreaseReadWrite = $derived($isEditMode
+        ? $readwriteStore > Math.floor($valueStore / 2)
+        : $isKarmaMode
+            ? (($skillKarmaRegistry[skill.id!]?.readwritePurchases.at(-1)?.rating ?? 0) > Math.floor($valueStore / 2))
+            : $isCreation && $readwriteStore > Math.floor($valueStore / 2)
+                && $readwritePurchasesStore.at(-1)?.rating === $readwriteStore);
 
     onMount(() => {
         if (get(isEditMode)) return;
@@ -122,6 +130,18 @@
         if (!$isCreation) return;
         if (!spendingService.canDecrease(actor, skill, SKILL_CATEGORY)) return;
         spendingService.decrease(actor, skill, SKILL_CATEGORY, linkedAttrRating);
+    }
+
+    function incrementReadWrite(): void {
+        if ($isEditMode) $readwriteStore = readWrite + 1;
+        else if ($isKarmaMode) karmaService.stageReadWriteIncrement(actor, skill, linkedAttrRating);
+        else if ($isCreation) spendingService.increaseReadWrite(actor, skill, linkedAttrRating);
+    }
+
+    function decrementReadWrite(): void {
+        if ($isEditMode && canDecreaseReadWrite) $readwriteStore -= 1;
+        else if ($isKarmaMode) karmaService.stageReadWriteDecrement(actor, skill);
+        else if ($isCreation) spendingService.decreaseReadWrite(actor, skill);
     }
 
     function addSpecialization(): void {
@@ -217,6 +237,8 @@
                 <div class="skill-hud-title-row">
                     <h4>{localize(CONFIG.SR3E.SKILL?.readwrite)}</h4>
                     <h4>{readWrite}</h4>
+                    <button type="button" class="skill-hud-btn" aria-label="Decrease Read/Write" onclick={decrementReadWrite} disabled={!canDecreaseReadWrite}><i class="fa-solid fa-minus"></i></button>
+                    <button type="button" class="skill-hud-btn" aria-label="Increase Read/Write" onclick={incrementReadWrite} disabled={!canIncreaseReadWrite}><i class="fa-solid fa-plus"></i></button>
                 </div>
                 {#if $isKarmaMode && sessionCost > 0}
                     <div class="skill-hud-title-row">

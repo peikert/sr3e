@@ -19,6 +19,7 @@ let { label, description, children, onclick }: Props = $props();
 <div class="stat-card-wrapper">
    <div class="attribute-card">
       <div class="attribute-card-shadow"></div>
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
       <div
          class="attribute-card-outline{onclick ? ' rollable' : ''}"
          role={onclick ? 'button' : undefined}

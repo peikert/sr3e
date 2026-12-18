@@ -1,8 +1,10 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 import { buildFirearmSetup } from "./firearmSetup";
-import { resetRecoil, bumpOOCShots } from "../recoilTracker";
+import { resetRecoil, bumpOOCShots, bumpPhaseShots } from "../recoilTracker";
+import { ITEM_SPECIAL_EFFECTS } from "../itemSpecialEffects";
 
 beforeEach(() => resetRecoil("a1"));
+afterEach(() => vi.unstubAllGlobals());
 
 const skill = (id: string, value: number) => ({
     id, type: "skill", system: { skillType: "active", activeSkill: { value, linkedAttribute: "agility", specializations: [] } },
@@ -42,6 +44,40 @@ describe("buildFirearmSetup", () => {
     it("no recoil on first shot", () => {
         const s = buildFirearmSetup(actor() as never, weapon());
         expect(s.rollState.modifiers.some(m => m.name === "recoil")).toBe(false);
+    });
+    it("does not enforce the per-phase shot limit outside combat", () => {
+        bumpOOCShots("a1", 2);
+        const s = buildFirearmSetup(actor() as never, weapon(), { ammoAvailable: 5 });
+        expect(s.blockReason).toBeUndefined();
+    });
+    it("enforces the per-phase shot limit during combat", () => {
+        vi.stubGlobal("game", { combat: { started: true, round: 1, pass: 1 } });
+        bumpPhaseShots("a1", 2);
+        const s = buildFirearmSetup(actor() as never, weapon(), { ammoAvailable: 5 });
+        expect(s.blockReason).toBe("Shot limit for this fire mode reached this phase.");
+    });
+    it("adds the smartgun TN modifier only for a smartlinked weapon and a connected user", () => {
+        const a = actor();
+        a.items.contents.push({
+            id: "smartgun-connection",
+            type: "augmentation",
+            system: { specialEffects: [ITEM_SPECIAL_EFFECTS.smartgunConnection] },
+        } as never);
+        const gun = weapon() as ReturnType<typeof weapon> & { system: { isSmartlinked: boolean } };
+        gun.system.isSmartlinked = true;
+        (globalThis as Record<string, unknown>).game = { i18n: { localize: (key: string) => key } };
+        (globalThis as Record<string, unknown>).CONFIG = {
+            SR3E: { ITEM_EFFECTS: { smartgunConnection: "sr3e.itemEffects.smartgunConnection" } },
+        };
+
+        const setup = buildFirearmSetup(a as never, gun as never);
+
+        expect(setup.rollState.modifiers).toContainEqual(expect.objectContaining({
+            id: "special-effect-smartgun-connection",
+            value: -1,
+        }));
+        delete (globalThis as Record<string, unknown>).game;
+        delete (globalThis as Record<string, unknown>).CONFIG;
     });
     it("exportFn returns ContestExport shape", () => {
         const s = buildFirearmSetup(actor() as never, weapon());

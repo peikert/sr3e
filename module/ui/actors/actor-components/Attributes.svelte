@@ -42,6 +42,7 @@ const quickness = storeManager.GetSimpleStatROStore(actor, "attributes.quickness
 const reaction = storeManager.GetSimpleStatROStore(actor, "attributes.reaction");
 const magic = storeManager.GetSimpleStatROStore(actor, "attributes.magic");
 const isBurnedOut = storeManager.GetRWStore<boolean>(actor, "attributes.isBurnedOut");
+const creatureCategory = storeManager.GetRWStore<string>(actor, "creature.category");
 
 let magicItem = $state<Item | null>(null);
 
@@ -108,6 +109,7 @@ const updateHookId = Hooks.on("updateItem", onItemChange);
 const deleteHookId = Hooks.on("deleteItem", onItemChange);
 
 $effect(() => {
+   if (($creatureCategory ?? "metahuman") !== "metahuman") return;
    const intelSum = $intelligence;
    const quickSum = $quickness;
    const reactionVal = Math.floor((intelSum + quickSum) * 0.5);
@@ -143,7 +145,7 @@ $effect(() => {
          label={localize(localization?.initiative)}
       />
 
-      {#if isAwakened && !hiddenAttributeKeys.includes("magic")}
+      {#if (isAwakened || ($isEditMode && ($creatureCategory ?? "metahuman") !== "metahuman")) && !hiddenAttributeKeys.includes("magic")}
          <AttributeCard
             {actor}
             attributeKey="magic"

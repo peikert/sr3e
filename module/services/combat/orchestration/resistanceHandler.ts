@@ -1,6 +1,7 @@
 import { executeResistanceRoll } from "./resistanceFlow";
 import { openComposer } from "../procedures/composerService";
 import { canCurrentUserActFor } from "../engine/contestCoordinator";
+import { requestMessageUpdate } from "./messageRelay";
 import type { ResistancePrep, RollSnapshot } from "../engine/types";
 import type { ProcedureSetup } from "../procedures/simpleSetups";
 
@@ -17,12 +18,17 @@ function bodyRating(defender: DefenderLike): number {
 
 export function buildResistanceSetup(defender: DefenderLike, prep: ResistancePrep): ProcedureSetup {
     const dice = Math.max(1, bodyRating(defender));
-    const targetNumber = Math.max(2, prep.tnBase + prep.tnMods.reduce((s, m) => s + m.value, 0));
 
     return {
         kind: "resistance",
         title: "Resistance Roll",
-        rollState: { dice, poolDice: 0, karmaDice: 0, targetNumber, modifiers: [] },
+        rollState: {
+            dice,
+            poolDice: 0,
+            karmaDice: 0,
+            targetNumber: prep.tnBase,
+            modifiers: prep.tnMods.map(modifier => ({ ...modifier })),
+        },
         lockPriority: "simple",
         // The interactive resistance message posted by executeResistanceRoll
         // IS this roll's chat presence — advancedFlow's own generic
@@ -49,6 +55,7 @@ export function buildResistanceSetup(defender: DefenderLike, prep: ResistancePre
 export type ResistanceCtx = {
     prep: ResistancePrep;
     defenderActorId: string;
+    messageId?: string;
 };
 
 export function handleResistanceClick(ctx: ResistanceCtx): void {
@@ -58,5 +65,13 @@ export function handleResistanceClick(ctx: ResistanceCtx): void {
     // A GM viewing this (whispered) prompt must not roll on behalf of an
     // actively-controlling player — same rule as reroll/buy/done.
     if (!canCurrentUserActFor(defender as never)) return;
-    openComposer(buildResistanceSetup(defender, ctx.prep) as never, defender);
+    const setup = buildResistanceSetup(defender, ctx.prep);
+    const commit = setup.commitFn;
+    setup.commitFn = async (roll, actor) => {
+        await commit(roll, actor);
+        if (ctx.messageId) {
+            await requestMessageUpdate(ctx.messageId, { "flags.sr3e.consumed": true });
+        }
+    };
+    openComposer(setup as never, defender);
 }

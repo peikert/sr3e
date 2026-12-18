@@ -1,8 +1,12 @@
 import { mount, unmount } from "svelte";
+import { get } from "svelte/store";
+import { FLAGS } from "../../constants/flags";
+import type { SkillSession } from "../../services/karma/KarmaSpendingService";
+import { localize } from "../../services/utilities";
+import { StoreManager } from "../../utilities/StoreManager.svelte";
 import ActiveSkillEditorApp from "../../ui/items/skill-editor/ActiveSkillEditorApp.svelte";
 import KnowledgeSkillEditorApp from "../../ui/items/skill-editor/KnowledgeSkillEditorApp.svelte";
 import LanguageSkillEditorApp from "../../ui/items/skill-editor/LanguageSkillEditorApp.svelte";
-import { injectItemValidationButton } from "./itemValidationButton";
 
 type SvelteApp = Record<string, unknown>;
 
@@ -11,8 +15,8 @@ export class SkillEditorApp extends foundry.applications.api.ApplicationV2 {
     #actor: Actor;
     #skill: Item;
     #category?: "active" | "knowledge" | "language";
-    /** MutationObserver used for injecting the commit button */
-    private _commitMO: MutationObserver | null = null;
+    #closing = false;
+    requestCommit?: () => void;
 
     // ─── Static helpers ───────────────────────────────────────────────────────
 
@@ -70,9 +74,33 @@ export class SkillEditorApp extends foundry.applications.api.ApplicationV2 {
     }
 
     override async close(options?: DeepPartial<foundry.applications.api.ApplicationV2.ClosingOptions>): Promise<this> {
-        this.#hideImmediately();
-        this.#returnFocusToActorSheet();
-        return super.close(options);
+        if (this.#closing) return this;
+        this.#closing = true;
+        try {
+            if (this.requestCommit) {
+                const storeManager = StoreManager.Instance;
+                const isEditMode = get(storeManager.GetFlagStore<boolean>(this.#actor, FLAGS.ACTOR.IS_EDIT_MODE, false));
+                const sessions = get(storeManager.GetShallowStore<Record<string, SkillSession>>(this.#actor, "skillKarmaRegistry", {}));
+                const cost = isEditMode ? 0 : (sessions[this.#skill.id!]?.stagedSpent ?? 0);
+                if (cost > 0) {
+                    const confirmed = await foundry.applications.api.DialogV2.confirm({
+                        window: { title: localize("SR3E.modal.confirmskillkarmatitle") },
+                        content: game.i18n.format("SR3E.modal.confirmskillkarma", { cost: String(cost) }),
+                        yes: { label: localize("SR3E.modal.confirmskillkarmaaccept") },
+                        no: { label: localize("SR3E.modal.confirmskillkarmacancel"), default: true },
+                        modal: true,
+                        rejectClose: false,
+                    });
+                    if (!confirmed) return this;
+                }
+                this.requestCommit();
+            }
+            this.#hideImmediately();
+            this.#returnFocusToActorSheet();
+            return await super.close(options);
+        } finally {
+            this.#closing = false;
+        }
     }
 
     // ─── Rendering lifecycle ──────────────────────────────────────────────────
@@ -104,71 +132,6 @@ export class SkillEditorApp extends foundry.applications.api.ApplicationV2 {
             this.#app = mount(LanguageSkillEditorApp, { target: windowContent, props }) as SvelteApp;
         }
 
-        // Inject the commit button into the window header
-        try {
-            const form = windowContent.parentNode as HTMLElement | null;
-            const header = form?.querySelector?.("header.window-header") as HTMLElement | null;
-            if (header) {
-                this.#injectCommitButton(header);
-                injectItemValidationButton(this.#skill, header);
-            }
-        } catch { /* no-op */ }
-
-    }
-
-    // ─── Commit button ────────────────────────────────────────────────────────
-
-    #injectCommitButton(header: HTMLElement): void {
-        // Avoid duplicate injection
-        if (header.querySelector?.('[data-action="sr3e-commit-skill"]')) return;
-
-        const btn = document.createElement("button");
-        btn.setAttribute("type", "button");
-        btn.classList.add("header-control", "icon", "fa-solid", "fa-thumbs-up");
-        btn.setAttribute("data-action", "sr3e-commit-skill");
-        btn.setAttribute("data-responder", "yes");
-
-        try {
-            const title = localize(CONFIG.SR3E.COMMON.commit);
-            btn.setAttribute("data-tooltip", title);
-            btn.setAttribute("aria-label", title);
-            btn.setAttribute("title", title);
-        } catch {
-            btn.setAttribute("data-tooltip", "Commit Changes");
-            btn.setAttribute("aria-label", "Commit Changes");
-            btn.setAttribute("title", "Commit Changes");
-        }
-
-        btn.textContent = "";
-        btn.addEventListener("click", (ev) => {
-            ev.preventDefault();
-            try { (this as Record<string, any>).requestCommit?.(); } catch { /* no-op */ }
-            try { this.close(); } catch { /* no-op */ }
-        });
-
-        const placeButton = (): boolean => {
-            const closeBtn = header.querySelector('button[data-action="close"]');
-            if (closeBtn) {
-                header.insertBefore(btn, closeBtn);
-                return true;
-            }
-            if (!btn.isConnected) header.appendChild(btn);
-            return false;
-        };
-
-        const placed = placeButton();
-        if (!placed) {
-            try {
-                const mo = new MutationObserver(() => {
-                    if (placeButton()) {
-                        try { mo.disconnect(); } catch { /* no-op */ }
-                        this._commitMO = null;
-                    }
-                });
-                mo.observe(header, { childList: true });
-                this._commitMO = mo;
-            } catch { /* no-op */ }
-        }
     }
 
     // ─── Teardown ─────────────────────────────────────────────────────────────
@@ -176,10 +139,6 @@ export class SkillEditorApp extends foundry.applications.api.ApplicationV2 {
     protected async _tearDown(options: DeepPartial<RenderOptions>): Promise<void> {
         this.#hideImmediately();
         this.#returnFocusToActorSheet();
-        if (this._commitMO) {
-            try { this._commitMO.disconnect(); } catch { /* no-op */ }
-            this._commitMO = null;
-        }
         if (this.#app) {
             await unmount(this.#app);
             this.#app = undefined;

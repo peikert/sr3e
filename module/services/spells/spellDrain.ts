@@ -6,6 +6,7 @@ import type { RollSnapshot } from "../combat/engine/types";
 import type { DieEntry } from "../../ui/combat/chat/renderRollSummary";
 import { extractDieResults } from "../../ui/combat/chat/renderRollSummary";
 import { sustainingDrainPower } from "./sustainedSpells";
+import { resolveSorcerySkill } from "./sorcerySkill";
 
 type ActorLike = {
     id?: string;
@@ -27,10 +28,21 @@ type SpellMeta = {
 export function buildSpellDrainSetup(actor: ActorLike, spell: SpellMeta): ProcedureSetup {
     const force = Math.max(1, Number(spell.force ?? 1));
     const baseLevel = damageStep(spell.damageLevel) ?? "m";
-    const drainPower = Math.max(2, Math.floor(force / 2) + Number(spell.drain?.powerModifier ?? 0) + sustainingDrainPower(actor));
+    const drainPowerModifier = Number(spell.drain?.powerModifier ?? 0);
+    const sustainingPenalty = sustainingDrainPower(actor);
+    const drainPower = Math.max(2, Math.floor(force / 2) + drainPowerModifier + sustainingPenalty);
     const level = applyLevelModifier(baseLevel, Number(spell.drain?.damageLevelModifier ?? 0));
     const track = drainTrack(actor, force);
     const sorcery = sorceryDice(actor);
+    const modifiers = [
+        { id: "spell-pool-limit", name: "Spell Pool <= Sorcery", value: 0, poolCap: sorcery },
+        ...(drainPowerModifier !== 0
+            ? [{ id: "drain-power", name: "Drain Power Modifier", value: drainPowerModifier }]
+            : []),
+        ...(sustainingPenalty > 0
+            ? [{ id: "sustaining-drain", name: "Sustaining Spells", value: sustainingPenalty }]
+            : []),
+    ];
 
     return {
         kind: "spell-drain",
@@ -39,8 +51,8 @@ export function buildSpellDrainSetup(actor: ActorLike, spell: SpellMeta): Proced
             dice: willpower(actor),
             poolDice: 0,
             karmaDice: 0,
-            targetNumber: drainPower,
-            modifiers: [{ id: "spell-pool-limit", name: "Spell Pool <= Sorcery", value: 0, poolCap: sorcery }],
+            targetNumber: Math.max(2, Math.floor(force / 2)),
+            modifiers,
         },
         lockPriority: "advanced",
         selfPublish: false,
@@ -84,7 +96,8 @@ async function applyDrain(
         actorId: actor.id ?? "",
         actorName: actor.name ?? "Caster",
         spellName,
-        tn,
+        // The composer's final TN (incl. wound penalty and manual modifiers) wins over the base drain power.
+        tn: Number(roll.options?.targetNumber) > 0 ? Number(roll.options.targetNumber) : tn,
         baseLevel,
         track,
         baseline,
@@ -146,11 +159,7 @@ function willpower(actor: ActorLike): number {
 }
 
 function sorceryDice(actor: ActorLike): number {
-    const skill = (actor.items?.contents ?? []).find(item =>
-        item.type === "skill" && String(item.name ?? "").trim().toLowerCase() === "sorcery"
-    );
-    const data = skill?.system?.[`${skill.system?.skillType ?? "active"}Skill`] ?? {};
-    return Math.max(0, Number(data.value ?? 0));
+    return Math.max(0, resolveSorcerySkill(actor.items?.contents ?? [])?.dice ?? 0);
 }
 
 function applyLevelModifier(level: DamageStep, modifier: number): DamageStep {

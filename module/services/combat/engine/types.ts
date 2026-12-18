@@ -38,6 +38,9 @@ export type ResistancePrep = {
     stagedStepBeforeResist: DamageStep;
     trackKey: DamageTrack;
     boxesIfUnresisted: number;
+    // When present, tnBase is already the final resistance TN
+    // (power incl. ammo/fire mode − armor) and must not be reduced again.
+    armor?: import("../armorResolver").EffectiveArmor;
 };
 
 export type DefenseHint = {

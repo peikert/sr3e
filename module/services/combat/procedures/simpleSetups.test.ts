@@ -1,5 +1,7 @@
-import { describe, it, expect } from "vitest";
-import { buildSkillSetup, buildAttributeSetup } from "./simpleSetups";
+import { afterEach, describe, it, expect, vi } from "vitest";
+import { buildSkillSetup, buildAttributeSetup, buildDicePoolSetup } from "./simpleSetups";
+
+afterEach(() => vi.unstubAllGlobals());
 
 const skill = (id: string, value: number, specs: Array<{ value?: number; name?: string }> = [], attr = "agility", name?: string) => ({
     id, name, type: "skill",
@@ -92,6 +94,37 @@ describe("buildAttributeSetup", () => {
     it("dice from attribute total", () => {
         const a = actor([], { strength: { value: 3, total: 5 } });
         expect(buildAttributeSetup(a, "strength").rollState.dice).toBe(5);
+    });
+
+    describe("buildDicePoolSetup", () => {
+        const poolActor = {
+            system: { dicePools: { combat: { value: 5, spent: 2 } } },
+            items: { contents: [] },
+        };
+
+        it("uses the full pool outside combat", () => {
+            vi.stubGlobal("game", { combat: { started: false } });
+            expect(buildDicePoolSetup(poolActor, "combat", "Combat Pool").rollState.dice).toBe(5);
+        });
+
+        it("uses only unspent dice during combat", () => {
+            vi.stubGlobal("game", { combat: { started: true } });
+            expect(buildDicePoolSetup(poolActor, "combat", "Combat Pool").rollState.dice).toBe(3);
+        });
+
+        it("excludes reserved spell dice from a direct pool roll", () => {
+            const mage = {
+                system: { dicePools: { spell: { value: 6, spent: 1 } } },
+                items: { contents: [] },
+                getFlag: () => ({
+                    spellDefense: [{ tokenUuid: "token", sorcery: 0, spellPool: 2 }],
+                    shielding: null,
+                    sorcerySpent: 0,
+                }),
+            };
+            vi.stubGlobal("game", { combat: { started: true } });
+            expect(buildDicePoolSetup(mage, "spell", "Spell Pool").rollState.dice).toBe(3);
+        });
     });
     it("dice falls back to value if no total", () => {
         const a = actor([], { strength: { value: 3 } });

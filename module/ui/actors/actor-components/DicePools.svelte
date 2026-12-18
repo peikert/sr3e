@@ -10,6 +10,9 @@ import { executeProcedure } from "../../../services/combat/orchestration/execute
 import { getComposerState, openComposer } from "../../../services/combat/procedures/composerService.svelte";
 import Foldout from "./Foldout.svelte";
 import { computeDerivedDicePoolValue } from "../../../services/combat/poolCalculation";
+import { availablePoolDice } from "../../../services/combat/poolAvailability";
+import { MAGIC_DEFENSE_FLAG, availablePoolAfterDefense, readMagicDefense } from "../../../services/spells/magicDefenseAccess";
+import { isCombatActive } from "../../../services/combat/combatState";
 import { DICE_POOL_KEYS, getDisabledDicePools, isDicePoolAllowed, type DicePoolKey } from "../../../services/combat/dicePoolPermissions";
 import { FLAGS } from "../../../constants/flags";
 import SectionSelectionMenu from "./SectionSelectionMenu.svelte";
@@ -22,7 +25,9 @@ const storeManager: IStoreManager = StoreManager.Instance as IStoreManager;
 
 const composerState = getComposerState((actor as any).id);
 const disabledDicePoolsStore = storeManager.GetFlagStore<unknown>(actor, FLAGS.ACTOR.DISABLED_DICE_POOLS, undefined);
+const magicDefenseStore = storeManager.GetFlagStore<unknown>(actor, MAGIC_DEFENSE_FLAG, undefined);
 const isEditMode = storeManager.GetFlagStore<boolean>(actor, FLAGS.ACTOR.IS_EDIT_MODE, false);
+let combatActive = $state(isCombatActive());
 
 const localization = $derived(CONFIG.SR3E.DICE_POOLS);
 
@@ -69,15 +74,16 @@ const hackingValueMod = storeManager.GetSimpleStatROStore(actor, "dicePools.hack
 const hackingSpent = storeManager.GetRWStore<number>(actor, "dicePools.hacking.spent");
 const hackingValue = storeManager.GetRWStore<number>(actor, "dicePools.hacking.value");
 
-const combatAvail = $derived(Math.max(0, $combatValueMod - $combatSpent));
-const controlAvail = $derived(Math.max(0, $controlValueMod - $controlSpent));
-const astralAvail = $derived(Math.max(0, $astralValueMod - $astralSpent));
-const astralCombatAvail = $derived(Math.max(0, $astralCombatValueMod - $astralCombatSpent));
-const spellAvail = $derived(Math.max(0, $spellValueMod - $spellSpent));
-const athleticsAvail = $derived(Math.max(0, $athleticsValueMod - $athleticsSpent));
-const socialAvail = $derived(Math.max(0, $socialValueMod - $socialSpent));
-const taskAvail = $derived(Math.max(0, $taskValueMod - $taskSpent));
-const hackingAvail = $derived(Math.max(0, $hackingValueMod - $hackingSpent));
+const combatAvail = $derived(availablePoolDice($combatValueMod, $combatSpent, combatActive));
+const controlAvail = $derived(availablePoolDice($controlValueMod, $controlSpent, combatActive));
+const astralAvail = $derived(availablePoolDice($astralValueMod, $astralSpent, combatActive));
+const astralCombatAvail = $derived(availablePoolDice($astralCombatValueMod, $astralCombatSpent, combatActive));
+const spellAvail = $derived(availablePoolAfterDefense($spellValueMod, $spellSpent, "spell",
+    readMagicDefense({ getFlag: () => $magicDefenseStore }), combatActive));
+const athleticsAvail = $derived(availablePoolDice($athleticsValueMod, $athleticsSpent, combatActive));
+const socialAvail = $derived(availablePoolDice($socialValueMod, $socialSpent, combatActive));
+const taskAvail = $derived(availablePoolDice($taskValueMod, $taskSpent, combatActive));
+const hackingAvail = $derived(availablePoolDice($hackingValueMod, $hackingSpent, combatActive));
 const poolMenuOptions = $derived(DICE_POOL_KEYS.map((key) => ({
     key,
     label: localize(localization[key]),
@@ -94,6 +100,8 @@ onDestroy(() => {
     Hooks.off("createItem", createHookId);
     Hooks.off("updateItem", updateHookId);
     Hooks.off("deleteItem", deleteHookId);
+    Hooks.off("updateCombat", combatHookId);
+    Hooks.off("deleteCombat", deleteCombatHookId);
     storeManager.Unsubscribe(actor);
 });
 
@@ -114,12 +122,23 @@ function rebuildFocusPools() {
             return {
                 id: item.id as string,
                 name: item.name as string,
-                available: Math.max(0, force - spent),
+                available: availablePoolDice(force, spent, combatActive),
             };
         });
 }
 
 rebuildFocusPools();
+
+const refreshCombatAvailability = () => {
+    combatActive = isCombatActive();
+    rebuildFocusPools();
+};
+const clearCombatAvailability = () => {
+    combatActive = false;
+    rebuildFocusPools();
+};
+const combatHookId = Hooks.on("updateCombat", refreshCombatAvailability);
+const deleteCombatHookId = Hooks.on("deleteCombat", clearCombatAvailability);
 
 function rebuildHackerInterface() {
     const items = [...((actor as any).items ?? [])];
@@ -139,16 +158,11 @@ const createHookId = Hooks.on("createItem", onItemChange);
 const updateHookId = Hooks.on("updateItem", onItemChange);
 const deleteHookId = Hooks.on("deleteItem", onItemChange);
 
-function selectPool(key: DicePoolKey, available: number): void {
+function selectPool(key: DicePoolKey): void {
     if (!isDicePoolAllowed($disabledDicePoolsStore, key)) return;
-    if (composerState.selectedPoolKey === key) {
-        composerState.selectedPoolKey = null;
-        composerState.poolAvailable = 0;
-    } else {
-        const cap = composerState.poolAvailableOverrides?.[key];
-        composerState.selectedPoolKey = key;
-        composerState.poolAvailable = cap != null ? Math.min(available, cap) : available;
-    }
+    composerState.selectedPoolKeys = composerState.selectedPoolKeys.includes(key)
+        ? composerState.selectedPoolKeys.filter(k => k !== key)
+        : [...composerState.selectedPoolKeys, key];
 }
 
 function selectFocus(key: string, available: number): void {
@@ -166,7 +180,7 @@ function onPoolCardClick(e: MouseEvent, poolKey: DicePoolKey, title: string, ava
     if (!isDicePoolAllowed($disabledDicePoolsStore, poolKey)) return;
     if (available <= 0) return;
     if (composerState?.isOpen) {
-        selectPool(poolKey, available);
+        selectPool(poolKey);
         return;
     }
     const setup = buildDicePoolSetup(actor, poolKey, title);
@@ -184,10 +198,10 @@ async function togglePoolPermission(poolKey: DicePoolKey): Promise<void> {
         : [...disabledPools, poolKey];
 
     try {
-        await actor.update({
-            [`flags.sr3e.${FLAGS.ACTOR.DISABLED_DICE_POOLS}`]: nextDisabledPools,
-        });
+        // The flag store persists every change itself (render:false), so the UI
+        // state and the stored flag can't diverge and the sheet isn't re-mounted.
         disabledDicePoolsStore.set(nextDisabledPools);
+        await actor.setFlag("sr3e", FLAGS.ACTOR.DISABLED_DICE_POOLS, nextDisabledPools);
     } catch (error) {
         console.error(`SR3E | Could not change dice pool permission for "${actor.name}"`, error);
         ui.notifications.error(`Could not change dice pool permission for "${actor.name}". See the console for details.`);
@@ -201,7 +215,7 @@ function poolAllowed(poolKey: DicePoolKey): boolean {
 function poolClass(key: DicePoolKey): string {
     if ($isEditMode) return "attribute-value";
     if (!composerState?.isOpen) return "attribute-value button";
-    if (composerState.selectedPoolKey === key) return "attribute-value button pool-active";
+    if (composerState.selectedPoolKeys.includes(key)) return "attribute-value button pool-active";
     return "attribute-value button pool-pick-me";
 }
 

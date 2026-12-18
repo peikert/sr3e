@@ -1,3 +1,6 @@
+import { MAGIC_DEFENSE_FLAG, readMagicDefense } from "../spells/magicDefenseAccess";
+import { refreshMagicDefense } from "../spells/magicDefense";
+
 type FocusItem = {
     type: string;
     system?: { dice?: { spent?: number }; expendable?: boolean };
@@ -7,6 +10,7 @@ type FocusItem = {
 export type PoolRefreshActor = {
     items?: Iterable<FocusItem>;
     update?: (data: Record<string, unknown>) => Promise<unknown>;
+    getFlag?: (scope: string, key: string) => unknown;
 };
 
 // Non-expendable foci recharge their dice the same way a bonded focus's
@@ -25,6 +29,7 @@ async function refreshFociDice(actor: PoolRefreshActor): Promise<void> {
 // gets the automatic reset, since that hook only fires per Combat's own
 // combatant list.
 export async function resetActorDicePools(actor: PoolRefreshActor): Promise<void> {
+    const defense = actor.getFlag?.("sr3e", MAGIC_DEFENSE_FLAG);
     await actor.update?.({
         "system.dicePools.combat.spent": 0,
         "system.dicePools.astral.spent": 0,
@@ -35,6 +40,7 @@ export async function resetActorDicePools(actor: PoolRefreshActor): Promise<void
         "system.dicePools.athletics.spent": 0,
         "system.dicePools.social.spent": 0,
         "system.dicePools.task.spent": 0,
+        ...(defense != null ? { [`flags.sr3e.${MAGIC_DEFENSE_FLAG}`]: refreshMagicDefense(readMagicDefense(actor)) } : {}),
     });
     await refreshFociDice(actor);
 }

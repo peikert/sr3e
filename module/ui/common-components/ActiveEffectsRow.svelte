@@ -18,6 +18,13 @@ async function onToggleEnabled(e: Event) {
     await (activeEffect as any).update({ disabled: !enabled }, { render: false });
 }
 
+async function onToggleShowOnToken(e: Event) {
+    const show = (e.currentTarget as HTMLInputElement).checked;
+    await (activeEffect as any).update({ "flags.sr3e.showOnToken": show }, { render: false });
+    const actor = effectData.sourceDocument instanceof Actor ? effectData.sourceDocument : (effectData.sourceDocument as any).parent;
+    for (const token of actor?.getActiveTokens?.() ?? []) token.drawEffects?.();
+}
+
 function formatDuration(duration: Record<string, unknown>): string {
     const units = durationTypeFrom(duration);
     if (!units || units === "none") return localize(CONFIG.SR3E.EFFECTS.permanent);
@@ -31,6 +38,9 @@ function formatDuration(duration: Record<string, unknown>): string {
     <td><div class="cell-content">{formatDuration(effectData.duration)}</div></td>
     <td>
         <Switch checked={effectData.enabled} ariaLabel={localize(CONFIG.SR3E.EFFECTS.enabled)} onChange={onToggleEnabled} />
+    </td>
+    <td>
+        <Switch checked={effectData.showOnToken} ariaLabel={localize(CONFIG.SR3E.EFFECTS.showOnToken)} onChange={onToggleShowOnToken} />
     </td>
     <td>
         <div class="cell-content">

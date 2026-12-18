@@ -1,24 +1,48 @@
 import { classifyWeapon } from "../orchestration/weaponClassifier";
 import { buildFirearmSetup } from "./firearmSetup";
 import { buildMeleeSetup } from "./meleeSetup";
+import { localize } from "../../../services/utilities";
 import type { ProcedureSetup } from "./simpleSetups";
+
+const FIREARM_MODES = ["manual", "semiauto", "burst", "fullauto", "energy"];
 
 type AnyActor = { id: string; system: Record<string, unknown>; items: { get: (id: string) => { system: Record<string, unknown> } | undefined } };
 type AnyItem = { system: Record<string, unknown> };
+type WeaponAttackOptions = { attackerToken?: { x?: number; y?: number } | null };
 
-export function buildWeaponAttack(actor: AnyActor, item: AnyItem): ProcedureSetup {
+export function buildWeaponAttack(actor: AnyActor, item: AnyItem, options: WeaponAttackOptions = {}): ProcedureSetup {
     const ammoAvailable = resolveAmmoCount(actor, item);
     const cls = classifyWeapon(item, ammoAvailable);
 
     if (cls.isFirearm) {
-        const attackerToken = resolveAttackerToken();
+        const attackerToken = options.attackerToken ?? resolveAttackerToken();
         const targetToken = resolveTargetToken();
-        return buildFirearmSetup(actor as never, item as never, {
+        const setup = buildFirearmSetup(actor as never, item as never, {
             declaredRounds: cls.declaredRounds,
             ammoAvailable,
             attackerToken,
             targetToken,
         });
+        const sys = item.system as { fireModes?: unknown };
+        const modes = Array.isArray(sys.fireModes)
+            ? (sys.fireModes as string[]).filter(m => FIREARM_MODES.includes(m))
+            : [];
+        if (cls.mode && !modes.includes(cls.mode)) modes.push(cls.mode);
+        const updatable = item as unknown as { update?: (d: Record<string, unknown>) => Promise<unknown> };
+        if (modes.length > 1 && updatable.update) {
+            setup.fireModeControl = {
+                value: cls.mode,
+                options: modes.map(value => ({
+                    value,
+                    label: localize((CONFIG.SR3E.WEAPON_MODES as Record<string, string>)[value] ?? value),
+                })),
+                onChange: async (mode: string) => {
+                    await updatable.update!({ "system.mode": mode });
+                    return buildWeaponAttack(actor, item);
+                },
+            };
+        }
+        return setup;
     }
 
     if (cls.isMelee) {

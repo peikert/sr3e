@@ -35,7 +35,8 @@
       @include clipped-corners(0.2rem, 0.2rem, 0.45rem, 0.2rem);
    }
 
-   &[aria-checked="true"] .stat-card-background {
+   &[aria-checked="true"] .stat-card-background,
+   &.gear-weapon-slot-action[aria-pressed="true"] .stat-card-background {
       box-shadow:
          inset 0 0 6px var(--highlight-color-primary),
          inset 0 0 12px var(--highlight-color-primary);

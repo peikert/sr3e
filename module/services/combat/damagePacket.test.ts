@@ -42,7 +42,7 @@ describe("buildDamagePacket", () => {
     });
 
     it("special.* appends to notes", () => {
-        const d: Directive[] = [{ k: "special.flechette", v: "flechette" }];
+        const d: Directive[] = [{ k: "special.flechette", v: 1 }];
         expect(buildDamagePacket(weapon(8), plan(), d).notes).toContain("flechette");
     });
 

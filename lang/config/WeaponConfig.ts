@@ -1,8 +1,9 @@
 export const WEAPON_KEYS = [
-  "weapon", "weaponStats", "damage", "damageType", "mode", "ammunitionClass",
+  "weapon", "weaponStats", "damage", "damageType", "mode", "availableFireModes", "ammunitionClass",
   "range", "recoilCompensation", "reloadMechanism",
   "rangeband", "rangebandshort", "rangebandmedium", "rangebandlong", "rangebandextreme",
   "linkedskill", "isDefaulting", "isSmartlinked",
+  "createRollMacro", "rollMacroAdded", "rollMacroHotbarFull", "rollMacroMissing",
 ] as const;
 
 export const COMMODITY_KEYS = [
@@ -17,6 +18,16 @@ export const PORTABILITY_KEYS = [
 export const WEAPON_MODE_KEYS = [
   "manual", "semiauto", "burst", "fullauto", "blade", "explosive", "energy", "blunt",
 ] as const;
+
+export const FIREARM_MODE_KEYS = ["manual", "semiauto", "burst", "fullauto", "energy"] as const;
+
+export const FIRE_MODE_ABBREVIATIONS: Record<string, string> = {
+  manual: "EM",
+  burst: "SM",
+  fullauto: "AM",
+  semiauto: "HM",
+  energy: "E",
+};
 
 export const RELOAD_MECHANISM_KEYS = ["c", "b", "m", "cy", "belt"] as const;
 
@@ -37,5 +48,5 @@ export const LEGAL_PRIORITY_KEYS = ["1", "2", "3", "4", "X"] as const;
 export const ITEM_TYPE_KEYS = [
   "metatype", "magic", "weapon", "ammunition", "skill", "transaction",
   "wearable", "vehiclecontrolrig", "spell", "focus", "gadget", "medical",
-  "cyberdeck", "matrixprogram", "adeptpower", "augmentation",
+  "cyberdeck", "matrixprogram", "matrixhost", "adeptpower", "creaturepower", "metamagic", "metamagical_technique", "augmentation",
 ] as const;

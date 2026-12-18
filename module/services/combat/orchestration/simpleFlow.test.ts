@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { executeSimpleFlow } from "./simpleFlow";
+import { executeAdvancedFlow } from "./advancedFlow";
 import { SR3ERoll } from "./SR3ERoll";
 import type { ProcedureSetup } from "../procedures/simpleSetups";
 
@@ -32,7 +33,7 @@ describe("executeSimpleFlow", () => {
         const roll = await makeRoll();
         const actor = {};
         await executeSimpleFlow(s, s.rollState, roll, actor);
-        expect(fn).toHaveBeenCalledWith(roll.toSnapshot(), actor);
+        expect(fn).toHaveBeenCalledWith(expect.objectContaining({ terms: roll.toSnapshot().terms, meta: { flavor: "Skill Roll", procedureKind: "skill" } }), actor);
     });
     it("commitFn called even when selfPublish false", async () => {
         const fn = vi.fn().mockResolvedValue(undefined);
@@ -54,6 +55,69 @@ describe("executeSimpleFlow", () => {
         const roll = await makeRoll();
         await executeSimpleFlow(setup(true), setup(true).rollState, roll, {});
         expect(createFn).toHaveBeenCalledWith(expect.objectContaining({ rolls: expect.any(Array) }));
+        delete (globalThis as Record<string, unknown>).ChatMessage;
+    });
+
+    it("publishes the Jackpoint login result and counts successes at the final target number", async () => {
+        const createFn = vi.fn().mockResolvedValue(undefined);
+        (globalThis as Record<string, unknown>).ChatMessage = {
+            getSpeaker: vi.fn().mockReturnValue({ actor: "actor" }),
+            create: createFn,
+        };
+        const s = { ...setup(true), matrixLogin: { runId: "run", hostId: "host", nodeId: "jackpoint", deckId: "deck" } };
+        const actor = { id: "actor", name: "Decker" };
+        const roll = await makeRoll(4);
+
+        await executeSimpleFlow(s, s.rollState, roll, actor);
+
+        expect(createFn).toHaveBeenCalledWith(expect.objectContaining({
+            flags: { sr3e: expect.objectContaining({
+                matrixLogin: {
+                    runId: "run", actorId: "actor", hostId: "host", nodeId: "jackpoint", deckId: "deck", targetNumber: 4,
+                },
+            }) },
+        }));
+        delete (globalThis as Record<string, unknown>).ChatMessage;
+    });
+
+    it("publishes host-search context for the GM to resolve on a successful roll", async () => {
+        const createFn = vi.fn().mockResolvedValue(undefined);
+        (globalThis as Record<string, unknown>).ChatMessage = {
+            getSpeaker: vi.fn().mockReturnValue({ actor: "actor" }),
+            create: createFn,
+        };
+        const s = {
+            ...setup(true),
+            matrixHostSearch: { runId: "run", fromHostId: "current-host" },
+        };
+
+        await executeSimpleFlow(s, s.rollState, await makeRoll(4), { id: "actor", name: "Decker" });
+
+        expect(createFn).toHaveBeenCalledWith(expect.objectContaining({
+            flags: { sr3e: expect.objectContaining({
+                matrixHostSearch: {
+                    runId: "run", actorId: "actor", fromHostId: "current-host", targetNumber: 4,
+                },
+            }) },
+        }));
+        delete (globalThis as Record<string, unknown>).ChatMessage;
+    });
+
+    it.each([executeSimpleFlow, executeAdvancedFlow])("publishes resource-search context for either roll mode", async (execute) => {
+        const create = vi.fn().mockResolvedValue(undefined);
+        (globalThis as Record<string, unknown>).ChatMessage = {
+            getSpeaker: () => ({ actor: "actor" }), create,
+        };
+        const matrixResourceSearch = {
+            runId: "run", hostId: "host", deckId: "deck", category: "device" as const, query: "Camera",
+        };
+        const s = { ...setup(true), matrixResourceSearch };
+        await execute(s, s.rollState, await makeRoll(4), { id: "actor", name: "Decker" });
+        expect(create).toHaveBeenCalledWith(expect.objectContaining({
+            flags: { sr3e: expect.objectContaining({
+                matrixResourceSearch: { ...matrixResourceSearch, actorId: "actor", targetNumber: 4 },
+            }) },
+        }));
         delete (globalThis as Record<string, unknown>).ChatMessage;
     });
 });

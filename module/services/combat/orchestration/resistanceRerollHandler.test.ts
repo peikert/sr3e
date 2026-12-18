@@ -212,6 +212,50 @@ describe("handleResistanceDone", () => {
 
         expect(actor.update).not.toHaveBeenCalled();
     });
+
+    it("reduces physical damage by one box and applies one stun box for a trauma dampener", async () => {
+        const actor = {
+            id: "def1",
+            system: { health: { stun: { value: 0 }, physical: { value: 0 }, overflow: { value: 0 } } },
+            items: [{ type: "augmentation", system: { specialEffects: ["traumaDampener"] } }],
+            update: vi.fn().mockResolvedValue(undefined),
+        };
+        setGame("gm1", true, actor);
+        (globalThis as Record<string, unknown>).Hooks = { callAll: vi.fn(), on: vi.fn(() => 1), off: vi.fn() };
+
+        await handleResistanceDone(flag({
+            build: build({ stagedStepBeforeResist: "m" }),
+            results: [],
+        }));
+
+        expect(actor.update).toHaveBeenCalledWith({
+            "system.health.stun.value": 1,
+            "system.health.physical.value": 2,
+            "system.health.overflow.value": 0,
+        });
+    });
+
+    it("reduces stun damage by one box for a trauma dampener", async () => {
+        const actor = {
+            id: "def1",
+            system: { health: { stun: { value: 0 }, physical: { value: 0 }, overflow: { value: 0 } } },
+            items: [{ type: "augmentation", system: { specialEffects: ["traumaDampener"] } }],
+            update: vi.fn().mockResolvedValue(undefined),
+        };
+        setGame("gm1", true, actor);
+        (globalThis as Record<string, unknown>).Hooks = { callAll: vi.fn(), on: vi.fn(() => 1), off: vi.fn() };
+
+        await handleResistanceDone(flag({
+            build: build({ trackKey: "stun", stagedStepBeforeResist: "m" }),
+            results: [],
+        }));
+
+        expect(actor.update).toHaveBeenCalledWith({
+            "system.health.stun.value": 2,
+            "system.health.physical.value": 0,
+            "system.health.overflow.value": 0,
+        });
+    });
 });
 
 describe("applyResistanceDelta (race safety)", () => {

@@ -17,10 +17,11 @@ export function renderResistancePrompt(
 ): string {
     const level = STEP_LABELS[prep.stagedStepBeforeResist] ?? prep.stagedStepBeforeResist.toUpperCase();
     const track = prep.trackKey === "stun" ? "Stun" : "Physical";
-    const boxes = prep.boxesIfUnresisted;
+    // SR3 damage code is Power + Level (e.g. 11D); tnBase holds the power before armor.
+    const power = prep.tnBase;
 
     return `<div class="sr3e-resistance-prompt">
-  <div class="sr3e-resistance-header">${defender.name} — ${boxes} ${level} ${track}</div>
+  <div class="sr3e-resistance-header">${defender.name} — ${power} ${level} ${track}</div>
   <div class="sr3e-resistance-source">from ${weaponName}</div>
   <div class="sr3e-resistance-tn">${tnBreakdown(prep)}</div>
   <button class="sr3e-resist-damage-button"><span>Roll Resistance</span></button>

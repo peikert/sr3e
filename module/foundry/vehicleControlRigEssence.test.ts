@@ -24,8 +24,9 @@ let capturedHandler: (document: unknown, options: unknown, userId: string) => Pr
 beforeEach(() => {
     (globalThis as Record<string, unknown>).Hooks = {
         on: vi.fn((_event: string, handler: typeof capturedHandler) => { capturedHandler = handler; }),
+        once: vi.fn(),
     };
-    (globalThis as Record<string, unknown>).game = { user: { id: "u1" } };
+    (globalThis as Record<string, unknown>).game = { user: { id: "u1", isGM: false }, actors: { contents: [] } };
     (globalThis as Record<string, unknown>).localize = (key: string) => key;
     (globalThis as Record<string, unknown>).CONFIG = { SR3E: { VEHICLE_CONTROL_RIG: { vehiclecontrolrig: "sr3e.vehicleControlRig.vehiclecontrolrig" } } };
     (globalThis as Record<string, unknown>).foundry = { utils: { randomID: () => "generated-id" } };
@@ -58,6 +59,7 @@ describe("registerVehicleControlRigEssenceHook", () => {
         const effectData = (call[1] as Record<string, unknown>[])[0] as { _id: string; changes: Record<string, unknown>[]; flags: { sr3e: { target: string } } };
         expect(effectData.changes).toEqual([
             expect.objectContaining({ key: "system.attributes.essence.mod", type: "add", value: "-2.5" }),
+            expect.objectContaining({ key: "system.attributes.essence.bioIndex.mod", type: "add", value: "-2.5" }),
         ]);
         // Without this the composer's target dropdown defaults to "self" even
         // though the effect actually transfers to the actor.

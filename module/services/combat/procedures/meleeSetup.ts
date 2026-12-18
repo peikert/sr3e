@@ -49,6 +49,7 @@ export function buildMeleeSetup(
         kind: "melee",
         title,
         rollState,
+        actionCost: "complex",
         lockPriority: "advanced",
         selfPublish: true,
         defaultingAttributeKey: resolved?.linkedAttribute ?? null,

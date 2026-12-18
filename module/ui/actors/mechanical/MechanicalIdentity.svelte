@@ -18,7 +18,7 @@ const landingOptions = $derived(kvOptions(CONFIG.SR3E.LANDING_TAKEOFF));
 const showLanding = $derived(["fixedWing", "rotor", "vectoredThrust", "lta", "tBird", "drone"].includes(p.system.category));
 </script>
 
-<Foldout label={localize(CONFIG.SR3E.MECHANICAL.mechanical)}>
+<Foldout label={localize(CONFIG.SR3E.MECHANICAL.mechanical)} collapsible={false}>
     <div class="stat-grid single-column">
         <LabeledDropdown key="vehicleType" label={localize(CONFIG.SR3E.MECHANICAL.vehicleType)} value={p.system.vehicleType ?? "ground"} options={typeOptions} onUpdate={(v) => p.update("system.vehicleType", v)} />
         <LabeledDropdown key="category" label={localize(CONFIG.SR3E.MECHANICAL.category)} value={p.system.category} options={categoryOptions} onUpdate={(v) => p.update("system.category", v)} />

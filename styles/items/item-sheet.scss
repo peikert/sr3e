@@ -7,6 +7,20 @@
 	color: var(--danger-color, #ff4b6e);
 }
 
+.cyberdeck-persona-image {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin-bottom: 0.5rem;
+
+	img {
+		width: 4rem;
+		height: 4rem;
+		object-fit: contain;
+	}
+}
+
 // Fake shadow mixin
 @mixin fake-shadow($color) {
 	position: absolute;
@@ -105,9 +119,9 @@
 			letter-spacing: 0.08em;
 			color: var(--highlight-color-primary);
 			text-shadow: 0 0 6px rgba(0, 255, 200, 0.4);
-			white-space: nowrap;
-			overflow: hidden;
-			text-overflow: ellipsis;
+			white-space: normal;
+			overflow-wrap: anywhere;
+			line-height: 1.1;
 			margin: 0;
 			padding: 0;
 		}
@@ -186,6 +200,9 @@
 
 	select {
 		min-width: 100%;
+		padding: 0.15rem 1.5rem 0.15rem 0.75rem;
+		text-align: left;
+		text-indent: 0;
 
 		&:focus,
 		&:focus-visible {
@@ -205,6 +222,40 @@
 
 .stat-field-card.labeled-boolean {
 	min-height: 2.3rem;
+}
+
+.stat-field-card.available-fire-modes {
+	flex-wrap: wrap;
+
+	.title-container {
+		flex: 1 0 100%;
+	}
+
+	.fire-mode-options {
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+		width: 100%;
+		padding: 0.25rem;
+
+		label {
+			display: flex;
+			align-items: center;
+			gap: 0.4rem;
+			width: 100%;
+			min-height: 1.75rem;
+			padding: 0.1rem 0.25rem;
+			color: var(--text-color);
+			cursor: pointer;
+		}
+
+		input[type="checkbox"] {
+			width: 1rem;
+			height: 1rem;
+			margin: 0;
+			accent-color: var(--highlight-color-primary);
+		}
+	}
 }
 
 // Greyed-out state for fields that are structurally present but not applicable given the current selection

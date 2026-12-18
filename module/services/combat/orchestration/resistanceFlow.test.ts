@@ -47,6 +47,18 @@ describe("executeResistanceRoll", () => {
         expect(flag.sr3e.resistanceOutcome.results).toHaveLength(4);
         expect(flag.sr3e.resistanceOutcome.baseline).toEqual({ stun: 0, physical: 0, overflow: 0 });
     });
+
+    it("keeps the composer's final target number for damage resistance", async () => {
+        const create = vi.fn().mockResolvedValue(undefined);
+        (globalThis as Record<string, unknown>).ChatMessage = { create };
+
+        await executeResistanceRoll(prep(4), defender(), rollSnapshot([1, 2, 3, 4], 7));
+
+        const message = create.mock.calls[0]?.[0];
+        if (!message) throw new Error("Expected resistance outcome message");
+        const flag = (message as Record<string, unknown>).flags as { sr3e: { resistanceOutcome: ResistanceOutcomeFlag } };
+        expect(flag.sr3e.resistanceOutcome.build.tn).toBe(7);
+    });
 });
 
 describe("promptResistance", () => {
