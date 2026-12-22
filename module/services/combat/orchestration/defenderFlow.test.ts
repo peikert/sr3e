@@ -135,9 +135,10 @@ describe("handleDefenderChoice", () => {
         const openFn = vi.fn();
         const { registerComposer } = await import("../procedures/composerService");
         registerComposer(openFn);
+        const defender = { ...actor(), sheet: { rendered: false, render: vi.fn() } };
 
         (globalThis as Record<string, unknown>).game = {
-            actors: { get: (id: string) => id === "def1" ? actor() : undefined },
+            actors: { get: (id: string) => id === "def1" ? defender : undefined },
             user: { id: "gm1", isGM: true },
             users: new Map([["gm1", { id: "gm1", isGM: true, active: true }]]),
         };
@@ -147,6 +148,8 @@ describe("handleDefenderChoice", () => {
         handleDefenderChoice("c1", "dodge");
         expect(openFn).toHaveBeenCalledOnce();
         expect(openFn.mock.calls[0][0].kind).toBe("dodge");
+        expect(openFn.mock.calls[0][1]).toBe(defender);
+        expect(defender.sheet.render).not.toHaveBeenCalled();
     });
 
     it("submits an immediate dodge response on 'apply'", async () => {
@@ -188,7 +191,7 @@ describe("handleDefenderChoice", () => {
         registerComposer(openFn);
 
         (globalThis as Record<string, unknown>).game = {
-            actors: { get: (id: string) => id === "def1" ? actor() : undefined },
+            actors: { get: (id: string) => id === "def1" ? actor() : undefined, *[Symbol.iterator]() {} },
             user: { id: "gm1", isGM: true },
             users: new Map([["gm1", { id: "gm1", isGM: true, active: true }]]),
         };

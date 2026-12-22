@@ -34,9 +34,18 @@ export function buildSpellcastingSetup(actor: ActorLike, spell: ItemLike): Proce
     const defenseHint = spellDefenseHint(target.payload);
     const damageLevel = normalizedDamageLevel(spell.system?.drain?.damageLevel);
     const sustaining = sustainingTnPenalty(actor);
-    const modifiers = sustaining > 0
+    const magicItem = actorItems(actor).find(item => item.type === "magic" && item.system?.awakened?.archetype === "magician");
+    const categoryModifiers = Array.isArray(magicItem?.system?.magicianData?.spellModifiers)
+        ? magicItem.system.magicianData.spellModifiers.filter((entry: { category?: string }) => entry.category === spell.system?.category)
+        : [];
+    const diceModifier = categoryModifiers.reduce((sum: number, entry: { dice?: number }) => sum + (entry.dice ?? 0), 0);
+    const tnModifier = categoryModifiers.reduce((sum: number, entry: { targetNumber?: number }) => sum + (entry.targetNumber ?? 0), 0);
+    const baseModifiers = sustaining > 0
         ? [...target.modifiers, { id: "sustaining-penalty", name: "Sustaining Spells", value: sustaining }]
         : target.modifiers;
+    const modifiers = tnModifier
+        ? [...baseModifiers, { id: "magic-category", name: magicItem?.name ?? "Magic", value: tnModifier }]
+        : baseModifiers;
     const isSustained = spell.system?.duration?.type === "sustained";
     const spellChatOptions: Record<string, unknown> = {
         id: spell.id ?? null,
@@ -68,10 +77,11 @@ export function buildSpellcastingSetup(actor: ActorLike, spell: ItemLike): Proce
     return {
         kind: "spellcasting",
         title: `Cast ${spell.name ?? "Spell"}`,
-        rollState: { dice: castingSkill?.dice ?? 0, poolDice: 0, karmaDice: 0, targetNumber: target.targetNumber, modifiers },
+        rollState: { dice: Math.max(0, (castingSkill?.dice ?? 0) + diceModifier), poolDice: 0, karmaDice: 0, targetNumber: target.targetNumber, modifiers },
         lockPriority: "advanced",
         selfPublish: true,
         sorceryBaseDice: castingSkill?.sorceryBaseDice,
+        sorceryBonusDice: castingSkill?.sorceryBaseDice !== undefined ? diceModifier : undefined,
         actionCost: "complex",
         initialPoolKey: "spell",
         poolOptions: focusOptions,
@@ -104,10 +114,12 @@ export function buildSpellcastingSetup(actor: ActorLike, spell: ItemLike): Proce
         }),
         commitFn: async (roll: unknown) => {
             const effect = spell.system?.effect ?? {};
+            const rolledTarget = (roll as { options?: { targetNumber?: number } } | null)?.options?.targetNumber;
+            const effectTarget = typeof rolledTarget === "number" ? rolledTarget : target.targetNumber;
             const chatTag = computeEffectChatTag(
                 effect,
                 roll,
-                target.targetNumber,
+                effectTarget,
                 learnedForce,
                 casterMagic(actor),
                 Number(spell.system?.duration?.rounds ?? 0),
@@ -121,7 +133,7 @@ export function buildSpellcastingSetup(actor: ActorLike, spell: ItemLike): Proce
                 force: learnedForce,
                 sustainingFocusId: null,
             });
-            await applySustainedSpellEffect(actor, sustained.id, effect, roll, target.targetNumber, learnedForce, spell.name ?? "Spell");
+            await applySustainedSpellEffect(actor, sustained.id, effect, roll, effectTarget, learnedForce, spell.name ?? "Spell");
         },
     };
 }

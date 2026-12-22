@@ -1,3 +1,5 @@
+import { CHEST_FLAG } from "../loot/lootService";
+
 type MedicalItem = {
     id: string;
     name: string;
@@ -72,6 +74,7 @@ export function registerMedicalTokenDropHook(): void {
         });
 
         if (!token?.actor) return;
+        if ((game.user as { isGM?: boolean } | null)?.isGM && token.actor.getFlag("sr3e", CHEST_FLAG)) return;
 
         const sourceActor: Actor | null = item.parent instanceof Actor ? item.parent : null;
         if (!sourceActor) return;

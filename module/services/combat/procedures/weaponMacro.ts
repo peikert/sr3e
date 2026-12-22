@@ -93,6 +93,5 @@ async function rollWeaponMacro(actorUuid: string, itemUuid: string): Promise<voi
         import("./composerService.svelte"),
     ]);
     const setup = buildWeaponAttack(actor as never, item as never);
-    await actor.sheet?.render(true);
     openComposer(setup, actor);
 }

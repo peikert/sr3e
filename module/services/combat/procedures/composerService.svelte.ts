@@ -52,59 +52,22 @@ export function toggleComposerProgramModifier(actorId: string, modifier: Modifie
         : [...state.programModifiers, modifier];
 }
 
-// Per-actor open-fn registry — lets service code (defenderFlow, resistanceHandler)
-// open the composer on a specific actor's sheet without going through Svelte context.
-const registry = new Map<string, (setup: ProcedureSetup) => void>();
-let fallbackOpenFn: ((setup: ProcedureSetup) => void) | null = null;
-
-export function hasComposerForActor(actorId: string): boolean {
-    return registry.has(actorId);
+export function composerActorKey(actor: { uuid?: string | null; id?: string | null }): string {
+    const key = actor.uuid || actor.id;
+    if (!key) throw new Error("SR3E | Cannot open a roll composer without an actor identity.");
+    return key;
 }
 
-// Setups queued before the actor's sheet has mounted — consumed on registerComposerForActor.
-const deferredSetups = new Map<string, ProcedureSetup>();
+let openWindow: ((setup: ProcedureSetup, actor: Actor) => void) | undefined;
 
-export function registerComposerForActor(actorId: string, openFn: (setup: ProcedureSetup) => void): void {
-    registry.set(actorId, openFn);
-    const deferred = deferredSetups.get(actorId);
-    if (deferred) {
-        deferredSetups.delete(actorId);
-        openFn(deferred);
-    }
-}
-
-// Identity-guarded: two composer instances can coexist for one actorId
-// (unlinked token sheet + sidebar sheet share the actor id, and close/reopen
-// can overlap mount/destroy). A destroyed instance may only remove the entry
-// if it is still the registered one — otherwise it would clobber the live
-// instance's registration and every subsequent openComposer call for that
-// actor would silently land in deferredSetups. Returns whether this instance
-// owned the registration, so the caller knows if shared state is now orphaned.
-export function unregisterComposerForActor(actorId: string, openFn: (setup: ProcedureSetup) => void): boolean {
-    if (registry.get(actorId) !== openFn) return false;
-    registry.delete(actorId);
-    return true;
-}
-
-export function registerComposer(openFn: (setup: ProcedureSetup) => void): void {
-    fallbackOpenFn = openFn;
+export function registerComposer(openFn: (setup: ProcedureSetup, actor: Actor) => void): void {
+    openWindow = openFn;
 }
 
 export function openComposer(setup: ProcedureSetup, actor: unknown): void {
-    const id = (actor as any)?.id as string | undefined;
-    if (!id) {
-        fallbackOpenFn?.(setup);
-        return;
+    if (!actor || typeof actor !== "object" || !("id" in actor)) {
+        throw new Error("SR3E | Cannot open a roll composer without an actor.");
     }
-    const openFn = registry.get(id);
-    if (openFn) {
-        openFn(setup);
-    } else if (fallbackOpenFn) {
-        fallbackOpenFn(setup);
-    } else {
-        // Legitimate for a not-yet-mounted sheet (defender flow), but must
-        // never be invisible — a swallowed setup here is a dead Roll click.
-        console.warn(`sr3e | No composer registered for actor ${id} — deferring setup until its sheet mounts.`);
-        deferredSetups.set(id, setup);
-    }
+    if (!openWindow) throw new Error("SR3E | Roll composer window has not been registered.");
+    openWindow(setup, actor as Actor);
 }

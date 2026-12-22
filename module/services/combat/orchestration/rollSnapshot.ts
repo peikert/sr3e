@@ -1,4 +1,4 @@
-import { computeFinalTN } from "../diceFormula";
+import { computeFinalTN, computePoolDice } from "../diceFormula";
 import type { RollState } from "../diceFormula";
 import type { RollSnapshot } from "../engine/types";
 import type { SR3ERoll } from "./SR3ERoll";
@@ -15,7 +15,7 @@ function baseSnapshot(roll: SR3ERoll, setup: ProcedureSetup, state: RollState, p
         terms: roll.terms,
         options: {
             baseDice: state.dice,
-            poolDice: state.poolDice,
+            poolDice: computePoolDice(state, state.poolDice),
             focusDice: state.focusDice ?? 0,
             focusKey: state.focusKey,
             focusLabel: state.focusLabel,
@@ -38,7 +38,14 @@ export function buildSimpleRollSnapshot(
     poolKey?: string,
 ): RollSnapshot {
     const base = baseSnapshot(roll, setup, state, poolKey);
-    return { ...base, options: { ...base.options, targetNumber: null } };
+    const defaulting = setup.openTest
+        ? state.modifiers.find(mod => mod.id === "defaulting-attribute")
+        : undefined;
+    return { ...base, options: {
+        ...base.options,
+        targetNumber: null,
+        ...(defaulting ? { openTestDefaultingPenalty: defaulting.value } : {}),
+    } };
 }
 
 export function buildRollSnapshot(

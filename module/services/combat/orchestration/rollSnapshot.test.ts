@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import { buildRollSnapshot } from "./rollSnapshot";
+import { buildRollSnapshot, buildSimpleRollSnapshot } from "./rollSnapshot";
 import { SR3ERoll } from "./SR3ERoll";
 import type { RollState } from "../diceFormula";
 import type { ProcedureSetup } from "../procedures/simpleSetups";
+import { highestOpenTestDie } from "../openTestResult";
 
 class MockRoll {
     terms = [{ results: [{ result: 5, active: true }] }];
@@ -54,6 +55,10 @@ describe("buildRollSnapshot", () => {
         expect(snap.options.focusLabel).toBe("Power Focus");
         expect(snap.options.karmaDice).toBe(0);
     });
+    it("records only pool dice actually included after caps or restrictions", () => {
+        expect(buildRollSnapshot(roll, setup(), state({ poolDice: 3, modifiers: [{ name: "cap", value: 0, poolCap: 1 }] })).options.poolDice).toBe(1);
+        expect(buildRollSnapshot(roll, setup(), state({ poolDice: 3, modifiers: [{ name: "forbidden", value: 0, forbidPool: true }] })).options.poolDice).toBe(0);
+    });
     it("includes procedure extra options", () => {
         const snap = buildRollSnapshot(roll, { ...setup(), extraOptions: { spell: { name: "Manabolt" } } }, state());
         expect(snap.options.spell).toEqual({ name: "Manabolt" });
@@ -61,5 +66,14 @@ describe("buildRollSnapshot", () => {
     it("keeps selected spell force in extra options", () => {
         const snap = buildRollSnapshot(roll, { ...setup(), extraOptions: { spell: { name: "Levitate", force: 3, learnedForce: 5 } } }, state());
         expect(snap.options.spell).toEqual({ name: "Levitate", force: 3, learnedForce: 5 });
+    });
+
+    it("persists the open-test defaulting penalty without changing the dice", () => {
+        const open = { ...setup("skill"), openTest: true };
+        const s = state({ modifiers: [{ id: "defaulting-attribute", name: "defaulting-skill", value: 2, poolCap: 2 }] });
+        const snap = buildSimpleRollSnapshot(roll, open, s);
+        expect(snap.options.openTestDefaultingPenalty).toBe(2);
+        expect(snap.options.baseDice).toBe(4);
+        expect(highestOpenTestDie([{ results: [{ result: 3 }, { result: 9 }, { result: 4 }] }], 4)).toBe(5);
     });
 });

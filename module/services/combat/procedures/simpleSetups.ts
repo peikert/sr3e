@@ -43,6 +43,8 @@ export type ProcedureSetup = {
     // The linked skill's own id, excluded from the composer's
     // defaulting-candidate picker (can't default a skill to itself).
     defaultingExcludeSkillId?: string | null;
+    // Requests for an unavailable skill or specialization must default.
+    defaultingRequired?: boolean;
     // True when the item itself is configured to always be a defaulting
     // action (weapon.system.isDefaulting) — e.g. wielding an Assault Rifle
     // with the Guns skill because that's what linkedSkillId points at.

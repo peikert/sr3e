@@ -9,11 +9,11 @@ describe("parseLinkedSkillId", () => {
     it("malformed sep → no spec", () => expect(parseLinkedSkillId("abc::x")).toEqual({ skillId: "abc", specIndex: null }));
 });
 
-const skill = (id: string, value: number, specs: Array<{ value?: number; name?: string }> = [], attr = "agility", type = "active", name = id) => ({
+const skill = (id: string, value: number, specs: Array<{ value?: number; name?: string }> = [], attr = "agility", type = "active", name = id, group = "group1") => ({
     id, name, type: "skill",
     system: {
         skillType: type,
-        activeSkill: { value, linkedAttribute: attr, specializations: specs },
+        activeSkill: { value, linkedAttribute: attr, skillGroup: group, specializations: specs },
     },
 });
 
@@ -72,17 +72,19 @@ describe("resolveLinkedSkill", () => {
 });
 
 describe("listDefaultingCandidates", () => {
-    it("lists skills sharing the same linkedAttribute, including specializations", () => {
+    it("lists skills in the same group, including those with a different linked attribute", () => {
         const a = actor([
             skill("s1", 0, [], "agility", "active", "Assault Rifles"), // the skill being defaulted from — excluded
             skill("s2", 4, [{ value: 6, name: "Heavy Pistols" }], "agility", "active", "Guns"),
-            skill("s3", 3, [], "quickness", "active", "Dodge"), // different attribute — excluded
+            skill("s3", 3, [], "quickness", "active", "Dodge", "other"),
+            skill("s4", 2, [], "quickness", "active", "Related"),
         ]);
         const candidates = listDefaultingCandidates(a, "agility", "s1");
 
         expect(candidates).toEqual([
             { linkedSkillId: "s2", label: "Guns", rating: 4 },
             { linkedSkillId: "s2::0", label: "Guns — Heavy Pistols", rating: 6 },
+            { linkedSkillId: "s4", label: "Related", rating: 2 },
         ]);
     });
 
@@ -100,5 +102,27 @@ describe("listDefaultingCandidates", () => {
         const a = actor([skill("s2", 4, [{ name: "Heavy Pistols" }], "agility", "active", "Guns")]);
         const candidates = listDefaultingCandidates(a, "agility", null);
         expect(candidates.find(c => c.linkedSkillId === "s2::0")?.rating).toBe(4);
+    });
+
+    it("does not treat missing groups or unlearned skills as matching alternatives", () => {
+        const a = actor([
+            skill("source", 0, [], "agility", "active", "Source", ""),
+            skill("other", 0, [{ name: "Unlearned", value: 0 }], "agility", "active", "Other", ""),
+        ]);
+        expect(listDefaultingCandidates(a, "agility", "source")).toEqual([]);
+        const grouped = actor([
+            skill("source", 0),
+            skill("other", 0, [{ name: "Unlearned", value: 0 }]),
+        ]);
+        expect(listDefaultingCandidates(grouped, "agility", "source")).toEqual([]);
+    });
+
+    it("does not cross attribute categories even if the group matches", () => {
+        const a = actor([
+            skill("source", 0, [], "quickness"),
+            skill("physical", 4, [], "strength"),
+            skill("mental", 4, [], "intelligence"),
+        ]);
+        expect(listDefaultingCandidates(a, "quickness", "source").map(c => c.linkedSkillId)).toEqual(["physical"]);
     });
 });

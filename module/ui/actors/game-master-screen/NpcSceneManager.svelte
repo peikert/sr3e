@@ -187,7 +187,7 @@
                         <td>
                            <div class="npc-scene__identity">
                               <img src={row.img} alt="" />
-                              <span>{row.name}</span>
+                              <span class="npc-scene__identity-name">{row.name}</span>
                               <button type="button" class="npc-scene__ping" title={t("pingLocal")}
                                  aria-label={`${row.name}: ${t("pingLocal")}`}
                                  onclick={() => pingToken(row, false)}><i class="fa-solid fa-location-crosshairs"></i></button>

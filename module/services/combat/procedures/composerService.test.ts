@@ -1,38 +1,25 @@
-import { describe, it, expect, vi } from "vitest";
-import {
-    registerComposerForActor,
-    unregisterComposerForActor,
-    openComposer,
-} from "./composerService.svelte";
+import { describe, expect, it, vi } from "vitest";
+import { composerActorKey, openComposer, registerComposer } from "./composerService.svelte";
 import type { ProcedureSetup } from "./simpleSetups";
 
-const setupStub = { kind: "firearm" } as unknown as ProcedureSetup;
+describe("roll composer routing", () => {
+    it("opens the configured window with the original actor and setup", () => {
+        const open = vi.fn();
+        const actor = { id: "actor", uuid: "Actor.actor" };
+        const setup = { kind: "skill" } as ProcedureSetup;
+        registerComposer(open);
 
-describe("composer registry identity guard", () => {
-    it("a superseded instance cannot clobber the live registration", () => {
-        const instanceA = vi.fn();
-        const instanceB = vi.fn();
-        registerComposerForActor("actor-guard", instanceA);
-        registerComposerForActor("actor-guard", instanceB);
+        openComposer(setup, actor);
 
-        expect(unregisterComposerForActor("actor-guard", instanceA)).toBe(false);
-
-        openComposer(setupStub, { id: "actor-guard" });
-        expect(instanceB).toHaveBeenCalledWith(setupStub);
-        expect(instanceA).not.toHaveBeenCalled();
+        expect(open).toHaveBeenCalledWith(setup, actor);
     });
 
-    it("the owning instance unregisters normally", () => {
-        const openFn = vi.fn();
-        registerComposerForActor("actor-owner", openFn);
-        expect(unregisterComposerForActor("actor-owner", openFn)).toBe(true);
+    it("distinguishes unlinked token actors with the same base id", () => {
+        expect(composerActorKey({ id: "actor", uuid: "Scene.scene.Token.one.Actor.actor" }))
+            .not.toBe(composerActorKey({ id: "actor", uuid: "Scene.scene.Token.two.Actor.actor" }));
     });
 
-    it("a setup deferred while unregistered is delivered on the next register", () => {
-        openComposer(setupStub, { id: "actor-deferred" });
-
-        const openFn = vi.fn();
-        registerComposerForActor("actor-deferred", openFn);
-        expect(openFn).toHaveBeenCalledWith(setupStub);
+    it("rejects a missing actor instead of routing to another character", () => {
+        expect(() => openComposer({} as ProcedureSetup, null)).toThrow(/without an actor/);
     });
 });

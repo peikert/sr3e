@@ -15,11 +15,16 @@ export async function executeSimpleFlow(
 ): Promise<void> {
     // Contest responses (selfPublish: false) are rendered later from this
     // snapshot, so they need the full options/meta, not just the bare roll.
-    await setup.commitFn(setup.selfPublish ? roll.toSnapshot() : buildRollSnapshot(roll, setup, state, opts.poolKey), actor);
+    const snapshot = buildSimpleRollSnapshot(roll, setup, state, opts.poolKey);
+    await setup.commitFn(
+        setup.openTest
+            ? snapshot
+            : (setup.selfPublish ? roll.toSnapshot() : buildRollSnapshot(roll, setup, state, opts.poolKey)),
+        actor,
+    );
 
     if (!setup.selfPublish) return;
 
-    const snapshot = buildSimpleRollSnapshot(roll, setup, state, opts.poolKey);
     const results = extractDieResults(roll.terms);
     const actorRef = actor as { name: string };
     const html = renderSimpleRollSummary(actorRef, snapshot, results);

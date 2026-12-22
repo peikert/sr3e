@@ -1,6 +1,5 @@
 import { mount, unmount } from "svelte";
 import CharacterSheetApp from "../../ui/actors/CharacterSheetApp.svelte";
-import RollComposerComponent from "../../ui/combat/RollComposerComponent.svelte";
 import EditModeButton from "../../ui/actors/injections/EditModeButton.svelte";
 import FinishCharacterCreationButton from "../../ui/actors/injections/FinishCharacterCreationButton.svelte";
 import CharacterCreationManager from "../../ui/actors/injections/CharacterCreationManager.svelte";
@@ -16,6 +15,9 @@ import { wouldBeLethal } from "../../services/magic/essenceGate";
 import { typekeys } from "../../../types/configuration-keys";
 import { localize } from "../../services/utilities";
 import { openCharacterPrint } from "../../services/printing/characterPrintPreview";
+import LootChestSheetApp from "../../ui/actors/LootChestSheetApp.svelte";
+import { CHEST_FLAG } from "../../services/loot/lootService";
+import { requestCreditStickLootTransfer } from "../../services/economy/creditStickLootRelay";
 
 const ESSENCE_COST_TYPES = new Set<string>([typekeys.cyberdeck, typekeys.vehiclecontrolrig, typekeys.augmentation]);
 
@@ -55,6 +57,15 @@ export default class CharacterActorSheet extends SR3EActorBase {
 
         const form = this.form as HTMLFormElement;
 
+        if (this.actorDocument.getFlag("sr3e", CHEST_FLAG)) {
+            this.#app = mount(LootChestSheetApp, {
+                target: windowContent,
+                props: { actor: this.actorDocument },
+            });
+            this.apps.push(this.#app);
+            return;
+        }
+
         this.#app = mount(CharacterSheetApp, {
             target: windowContent,
             props: {
@@ -66,7 +77,6 @@ export default class CharacterActorSheet extends SR3EActorBase {
 
         const header = form.querySelector("header.window-header");
         this._injectPrototypeLabel(header);
-        this._injectRollComposer(form, header);
         this._injectEditModeButton(header);
         this._injectFinishCharacterCreationButton(header);
         this._injectCreationManager(windowContent);
@@ -81,7 +91,7 @@ export default class CharacterActorSheet extends SR3EActorBase {
         const label = document.createElement("button");
         label.type = "button";
         label.classList.add("sr3e-prototype-label");
-        label.textContent = game.i18n.localize(CONFIG.SR3E.PROTOTYPE.label);
+        label.textContent = "Prototype";
         label.title = game.i18n.localize(CONFIG.SR3E.PROTOTYPE.revert);
         label.addEventListener("click", async (event) => {
             event.preventDefault();
@@ -96,11 +106,9 @@ export default class CharacterActorSheet extends SR3EActorBase {
     }
 
     protected override _getHeaderControls() {
-        const prototypeLabel = CONFIG.SR3E.PROTOTYPE.label;
-        const localizedPrototypeLabel = game.i18n.localize(prototypeLabel);
         const label = this.actorDocument.prototypeToken?.actorLink
             ? "Token"
-            : localizedPrototypeLabel === prototypeLabel ? "Prototype" : localizedPrototypeLabel;
+            : "Prototype";
         const controls = super._getHeaderControls().map((control) =>
             control.action === "configurePrototypeToken" ? { ...control, label } : control,
         );
@@ -110,24 +118,6 @@ export default class CharacterActorSheet extends SR3EActorBase {
             label: "sr3e.print.preview",
         });
         return controls;
-    }
-
-    _injectRollComposer(form: HTMLFormElement, header: Element | null): void {
-        if (!header?.parentElement) return;
-
-        let slot = form.querySelector(".roll-composer-position") as HTMLElement | null;
-        if (!slot) {
-            slot = document.createElement("div");
-            slot.classList.add("roll-composer-position");
-            header.parentElement.insertBefore(slot, header);
-        }
-
-        if (slot.childNodes.length === 0) {
-            this.apps.push(mount(RollComposerComponent, {
-                target: slot,
-                props: { actor: this.actorDocument, actorId: this.actorDocument.id },
-            }));
-        }
     }
 
     _injectEditModeButton(header: Element | null) {
@@ -182,8 +172,19 @@ export default class CharacterActorSheet extends SR3EActorBase {
     }
 
     protected async _onDropItem(event: DragEvent, data: Record<string, unknown>): Promise<unknown> {
-        const item = await (Item as any).fromDropData(data) as Item | null;
         const actor = this.actorDocument;
+        if (data.sr3eCreditStick === true
+            && typeof data.sourceActorId === "string"
+            && typeof data.itemId === "string"
+        ) {
+            await requestCreditStickLootTransfer(data.sourceActorId, data.itemId, actor.id!);
+            return false;
+        }
+        if ((game.user as { isGM?: boolean } | null)?.isGM && actor.getFlag("sr3e", CHEST_FLAG)) {
+            // @ts-expect-error — Foundry v13 _onDropItem signature not fully typed
+            return super._onDropItem(event, data);
+        }
+        const item = await (Item as any).fromDropData(data) as Item | null;
         if (item?.type === "metatype") {
             return mutateMetatype(actor, item);
         }

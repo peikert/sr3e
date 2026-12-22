@@ -81,7 +81,10 @@ export async function executeProcedure(
             : SR3ERoll.build(pool, computeFinalTN(state, 2));
         await roll.evaluate();
 
-        const isContested = !!setup.defenseHint && (opts.targets?.length ?? 0) > 0;
+        const isContested = !setup.openTest && !!setup.defenseHint && (opts.targets?.length ?? 0) > 0;
+        if (setup.openTest && setup.defenseHint && targets.length > 0 && typeof ui !== "undefined") {
+            ui.notifications.warn("Open tests are rolled without a TN-based contest.");
+        }
 
         if (isContested) {
             await executeContestedFlow(setup, state, roll, actor, targets);

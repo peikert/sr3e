@@ -35,7 +35,7 @@ function poolLine(opts: Record<string, unknown>): string {
     const focusLabel = opts.focusLabel as string | undefined;
     const parts: string[] = [];
     if (base > 0 || (pool + focus + karma) === 0) parts.push(`${base} base`);
-    if (pool > 0) parts.push(`${pool} pool${poolKey ? ` (${poolKey})` : ""}`);
+    if (pool > 0) parts.push(`<span class="sr3e-pool-label">${pool} pool${poolKey ? ` (${poolKey})` : ""}</span>`);
     if (focus > 0) parts.push(`${focus} focus${focusLabel || focusKey ? ` (${focusLabel ?? focusKey})` : ""}`);
     if (karma > 0) parts.push(`${karma} karma`);
     return `${base + pool + focus + karma} dice (${parts.join(" + ")})`;
@@ -81,20 +81,44 @@ function targetLabel(target?: Record<string, unknown>): string {
     return String(target.kind ?? "");
 }
 
-function dieSpan(entry: DieEntry, index: number, rerollable: boolean, success: boolean): string {
+function isPoolDie(opts: Record<string, unknown>, index: number): boolean {
+    const base = opts.baseDice;
+    const pool = opts.poolDice;
+    return typeof base === "number" && Number.isInteger(base) && base >= 0
+        && typeof pool === "number" && Number.isInteger(pool) && pool > 0
+        && index >= base && index < base + pool;
+}
+
+function dieSpan(entry: DieEntry, index: number, rerollable: boolean, success: boolean, pool: boolean, base: boolean): string {
     if (entry.bought) {
         return `<span class="sr3e-die sr3e-bought" data-die-index="${index}" title="Bought success (Karma Pool burned)"><i class="fa-solid fa-coins"></i></span>`;
     }
     let cls = "sr3e-die";
+    if (pool) cls += " sr3e-pool-die";
     if (success) cls += " sr3e-success";
     else if (entry.result === 1) cls += " sr3e-botch";
     if (rerollable) cls += " sr3e-rerollable";
     const mark = entry.exploded ? `<i class="fa-solid fa-explosion sr3e-exploded"></i>` : "";
-    return `<span class="${cls}" data-die-index="${index}">${entry.result}${mark}</span>`;
+    const tooltip = pool ? "sr3e.chat.poolDie" : base ? "sr3e.chat.baseDie" : "";
+    const die = `<span class="${cls}" data-die-index="${index}">${entry.result}${mark}</span>`;
+    return tooltip ? `<span class="sr3e-die-wrapper" data-tooltip="${tooltip}">${die}</span>` : die;
 }
 
 function emptyDice(): string {
     return `<span class="sr3e-die">—</span>`;
+}
+
+function renderDice(results: DieEntry[], options: Record<string, unknown>, tn: number | null): string {
+    if (results.length === 0) return emptyDice();
+    return results.map((entry, index) => {
+        const pool = !entry.bought && isPoolDie(options, index);
+        const previousPool = index > 0 && !results[index - 1]?.bought && isPoolDie(options, index - 1);
+        const base = typeof options.baseDice === "number" && Number.isInteger(options.baseDice)
+            && options.baseDice >= 0 && index < options.baseDice;
+        const success = tn !== null && !entry.bought && entry.result >= tn;
+        const rowBreak = index > 0 && pool !== previousPool ? '<span class="sr3e-dice-break" aria-hidden="true"></span>' : "";
+        return rowBreak + dieSpan(entry, index, !entry.bought && !success, success, pool, base);
+    }).join(" ");
 }
 
 // ── Simple roll (no TN — open test, dice pool) ───────────────────────────────
@@ -108,18 +132,21 @@ export function renderSimpleRollSummary(
 
     // Always amber, rerolled or not — open rolls have no success/failure
     // verdict, so no die should ever look "resolved" differently from another.
-    const diceHtml = results.length > 0
-        ? results.map((e, i) => dieSpan(e, i, true, false)).join(" ")
-        : emptyDice();
+    const diceHtml = renderDice(results, roll.options, null);
 
     const failureLine = isDisastrous
         ? `<h5 class="sr3e-roll-failure sr3e-roll-failure--disastrous">Disastrous failure</h5>`
+        : "";
+    const penalty = Number(roll.options.openTestDefaultingPenalty ?? 0);
+    const adjustedResult = penalty && results.length > 0
+        ? `<div class="sr3e-roll-successes">Open test: ${Math.max(...results.map(result => result.result))} − ${penalty} = ${Math.max(...results.map(result => result.result)) - penalty}</div>`
         : "";
 
     return `<div class="sr3e-roll-summary">
   ${actorLine(actor, roll.meta)}
   <div class="sr3e-roll-pool">${poolLine(roll.options)}</div>
   <div class="sr3e-roll-dice">${diceHtml}</div>
+  ${adjustedResult}
   ${failureLine}
 </div>`;
 }
@@ -136,12 +163,7 @@ export function renderAdvancedRollSummary(
     const successes = tn !== null ? results.filter(r => r.bought || r.result >= tn).length : null;
     const isDisastrous = results.length > 0 && results.every(r => r.result === 1);
 
-    const diceHtml = results.length > 0
-        ? results.map((e, i) => {
-            const success = tn !== null && !e.bought && e.result >= tn;
-            return dieSpan(e, i, !e.bought && !success, success);
-        }).join(" ")
-        : emptyDice();
+    const diceHtml = renderDice(results, roll.options, tn);
 
     const successLine = successes !== null
         ? `<div class="sr3e-roll-successes">${successes} success${successes !== 1 ? "es" : ""}</div>`

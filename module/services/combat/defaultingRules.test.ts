@@ -35,6 +35,15 @@ describe("computeDefaulting", () => {
         expect(r.dice).toBe(6);
     });
 
+    it("uses value plus modifier when the attribute has no total", () => {
+        const character = { system: { attributes: { charisma: { value: 4, mod: 2 } } } };
+        expect(computeDefaulting(null, null, "charisma", character, 4, []).dice).toBe(6);
+    });
+
+    it("blocks defaulting when the linked attribute is missing", () => {
+        expect(computeDefaulting(null, null, "charisma", actor(), 4, [])).toEqual({ mode: "none", dice: 0, mods: [] });
+    });
+
     it("skill defaulting reads the nested activeSkill.value, not a flat .value", () => {
         const r = computeDefaulting(skill(4), null, null, actor(), 4, []);
         expect(r.mode).toBe("skill");
@@ -68,6 +77,12 @@ describe("computeDefaulting", () => {
     it("pre-default TN ≥ 8 guard → none", () => {
         const r = computeDefaulting(skill(4), null, null, actor(), 8, []);
         expect(r.mode).toBe("none");
+    });
+
+    it("allows open tests without a target number even when the stored TN is 8", () => {
+        const r = computeDefaulting(skill(4), null, null, actor(), 8, [], true);
+        expect(r.mode).toBe("skill");
+        expect(r.mods[0]?.value).toBe(2);
     });
 
     it("none when no skill and no linkedAttr", () => {

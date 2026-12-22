@@ -7,7 +7,7 @@ import type SR3EActor from "../../../documents/SR3EActor";
 import StatCard from "./StatCard.svelte";
 import { buildDicePoolSetup } from "../../../services/combat/procedures/simpleSetups";
 import { executeProcedure } from "../../../services/combat/orchestration/executeProcedure";
-import { getComposerState, openComposer } from "../../../services/combat/procedures/composerService.svelte";
+import { composerActorKey, getComposerState, openComposer } from "../../../services/combat/procedures/composerService.svelte";
 import Foldout from "./Foldout.svelte";
 import { computeDerivedDicePoolValue } from "../../../services/combat/poolCalculation";
 import { availablePoolDice } from "../../../services/combat/poolAvailability";
@@ -23,7 +23,7 @@ const p = $props<{ actor: SR3EActor }>();
 const actor = untrack(() => p.actor);
 const storeManager: IStoreManager = StoreManager.Instance as IStoreManager;
 
-const composerState = getComposerState((actor as any).id);
+const composerState = getComposerState(composerActorKey(actor));
 const disabledDicePoolsStore = storeManager.GetFlagStore<unknown>(actor, FLAGS.ACTOR.DISABLED_DICE_POOLS, undefined);
 const magicDefenseStore = storeManager.GetFlagStore<unknown>(actor, MAGIC_DEFENSE_FLAG, undefined);
 const isEditMode = storeManager.GetFlagStore<boolean>(actor, FLAGS.ACTOR.IS_EDIT_MODE, false);

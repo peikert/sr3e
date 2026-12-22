@@ -137,7 +137,7 @@ export function buildManeuverScoreSetup(
     const setup = buildVehicleOpenTestSetup(character, skillId, vcr, title);
     setup.commitFn = async (roll: unknown) => {
         const snapshot = roll as RollSnapshot;
-        const driverPoints = highestOpenTestDie(snapshot.terms ?? []);
+        const driverPoints = highestOpenTestDie(snapshot.terms ?? [], Number(snapshot.options.openTestDefaultingPenalty ?? 0));
         await vehicle.update?.({ "system.maneuverScore": driverPoints + terrainPoints(terrain) });
     };
     return setup;

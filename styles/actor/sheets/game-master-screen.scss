@@ -60,6 +60,19 @@
 		object-fit: contain;
 	}
 
+	&__identity {
+		display: grid;
+		grid-template-columns: 2rem minmax(6rem, 1fr) 2rem 2rem;
+		width: 100%;
+	}
+
+	&__identity-name {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
 	&__identity button.npc-scene__ping {
 		flex: 0 0 auto;
 		width: 2rem;

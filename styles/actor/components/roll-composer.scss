@@ -41,13 +41,17 @@
     }
 }
 
-// Injection slot — sibling of window-header, absolutely positioned left of the window-app.
-.roll-composer-position {
-    position: absolute;
-    top: -0.5rem;
-    right: calc(100% + 0.5rem);
-    width: 260px;
-    pointer-events: none;
+.application.standalone-roll-composer {
+    max-height: calc(100vh - 1rem);
+}
+
+.application.standalone-roll-composer .window-content {
+    overflow-y: auto;
+    min-height: 0;
+}
+
+.standalone-roll-composer .roll-composer-panel {
+    height: auto;
 }
 
 .roll-composer-panel {

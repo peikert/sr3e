@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { renderRollSummary } from "./renderRollSummary";
+import { renderRollSummary, renderSimpleRollSummary, renderAdvancedRollSummary } from "./renderRollSummary";
 import { renderContestOutcome } from "./renderContestOutcome";
 import { renderResistancePrompt } from "./renderResistancePrompt";
 import { renderResistanceOutcome } from "./renderResistanceOutcome";
@@ -45,6 +45,12 @@ describe("renderRollSummary", () => {
         expect(html).not.toContain("success");
         expect(html).toContain("open roll");
     });
+    it("shows the adjusted highest die for an open test with defaulting", () => {
+        const html = renderSimpleRollSummary(actor, snap([], null, { openTestDefaultingPenalty: 4 }), [
+            { result: 1 }, { result: 9 }, { result: 4 },
+        ]);
+        expect(html).toContain("9 − 4 = 5");
+    });
     it("shows pool breakdown with pool and karma dice", () => {
         const html = renderRollSummary(actor, snap([5], 4, { baseDice: 3, poolDice: 2, karmaDice: 1 }));
         expect(html).toContain("6 dice");
@@ -57,6 +63,44 @@ describe("renderRollSummary", () => {
         expect(html).toContain("2 pool");
         expect(html).toContain("1 focus (Power Focus)");
         expect(html).toContain("1 karma");
+    });
+    it("highlights only pool dice in simple and advanced rolls, including rerolls", () => {
+        const roll = snap([], 4, { baseDice: 2, poolDice: 2, focusDice: 1, karmaDice: 1 });
+        const results = [
+            { result: 5 }, { result: 3 }, { result: 6, rerolled: true },
+            { result: 1 }, { result: 5 }, { result: 2 }, { result: 4, bought: true },
+        ];
+        for (const html of [renderSimpleRollSummary(actor, roll, results), renderAdvancedRollSummary(actor, roll, results)]) {
+            const dice = [...html.matchAll(/<span class="([^"]*)" data-die-index="(\d+)"/g)];
+            expect(dice.filter(match => match[1]?.includes("sr3e-pool-die")).map(match => Number(match[2]))).toEqual([2, 3]);
+            expect(html).toContain('<span class="sr3e-pool-label">2 pool</span>');
+        }
+        expect(renderAdvancedRollSummary(actor, roll, results)).toContain('class="sr3e-die sr3e-pool-die sr3e-success" data-die-index="2"');
+    });
+    it("does not mark dice as pool dice without a valid breakdown", () => {
+        const roll = snap([4], 4, { baseDice: undefined, poolDice: 2 });
+        expect(renderRollSummary(actor, roll)).not.toContain("sr3e-pool-die");
+    });
+    it("separates pool dice and labels their origin without changing reroll indices", () => {
+        const roll = snap([], 4, { baseDice: 2, poolDice: 2, focusDice: 1, karmaDice: 1 });
+        const results = [{ result: 5 }, { result: 3 }, { result: 2 }, { result: 6 }, { result: 4 }, { result: 1 }, { result: 4, bought: true }];
+        for (const html of [renderSimpleRollSummary(actor, roll, results), renderAdvancedRollSummary(actor, roll, results)]) {
+            const diceHtml = html.match(/<div class="sr3e-roll-dice">(.*?)<\/div>/)?.[1] ?? "";
+            const parts = diceHtml.split('<span class="sr3e-dice-break" aria-hidden="true"></span>');
+            expect(parts).toHaveLength(3);
+            expect([...parts[0]!.matchAll(/data-die-index="(\d+)"/g)].map(m => m[1])).toEqual(["0", "1"]);
+            expect([...parts[1]!.matchAll(/data-die-index="(\d+)"/g)].map(m => m[1])).toEqual(["2", "3"]);
+            expect([...parts[2]!.matchAll(/data-die-index="(\d+)"/g)].map(m => m[1])).toEqual(["4", "5", "6"]);
+            expect(parts[0]!.match(/data-tooltip="sr3e.chat.baseDie"/g)).toHaveLength(2);
+            expect(parts[1]!.match(/data-tooltip="sr3e.chat.poolDie"/g)).toHaveLength(2);
+            expect(parts[2]).not.toContain("data-tooltip=");
+        }
+    });
+    it("avoids empty rows when all dice or no dice come from a pool", () => {
+        const allPool = snap([3, 5], 4, { baseDice: 0, poolDice: 2 });
+        const noPool = snap([3, 5], 4);
+        expect(renderRollSummary(actor, allPool)).not.toContain("sr3e-dice-break");
+        expect(renderRollSummary(actor, noPool)).not.toContain("sr3e-dice-break");
     });
     it("shows actor name and flavor", () => {
         const html = renderRollSummary(actor, snap([5], 4));

@@ -12,16 +12,16 @@ export type DefaultingResult = {
 };
 
 type ActorSystem = {
-    attributes?: Record<string, { value?: number; total?: number }>;
+    attributes?: Record<string, { value?: number; mod?: number; total?: number }>;
 };
 
-// Matches the attr?.total ?? attr?.value pattern used everywhere else
-// attribute ratings are read (e.g. simpleSetups.ts, spellDrain.ts) — .total
-// is the derived value+mod sum; there is no separate .modifier field.
-function attributeRating(actor: { system: Record<string, unknown> }, key: string): number {
+export function defaultingAttributeRating(actor: { system: Record<string, unknown> }, key: string): number | null {
     const attrs = (actor.system as ActorSystem).attributes ?? {};
     const attr = attrs[key];
-    return attr?.total ?? attr?.value ?? 0;
+    if (typeof attr?.total === "number" && Number.isFinite(attr.total)) return attr.total;
+    if (typeof attr?.value !== "number" || !Number.isFinite(attr.value)) return null;
+    if (attr.mod !== undefined && (typeof attr.mod !== "number" || !Number.isFinite(attr.mod))) return null;
+    return attr.value + (attr.mod ?? 0);
 }
 
 export function computeDefaulting(
@@ -31,15 +31,17 @@ export function computeDefaulting(
     caller: { system: Record<string, unknown>; getFlag?: (scope: string, key: string) => unknown },
     baseTN: number,
     nonDefaultingMods: Modifier[],
+    openTest = false,
 ): DefaultingResult {
     const none: DefaultingResult = { mode: "none", dice: 0, mods: [] };
 
     const preTN = baseTN + sumMods(nonDefaultingMods);
-    if (preTN >= 8) return none;
+    if (!openTest && preTN >= 8) return none;
 
     if (skill === null) {
         if (linkedAttributeKey === null) return none;
-        const dice = attributeRating(caller, linkedAttributeKey);
+        const dice = defaultingAttributeRating(caller, linkedAttributeKey);
+        if (dice === null) return none;
         return {
             mode: "attribute",
             dice,
@@ -77,6 +79,4 @@ export function computeDefaulting(
         ],
     };
 
-    // TODO: open test defaulting — TN modifier becomes pool subtraction, not TN add.
-    // Rulebook source not yet confirmed. Do not implement until verified.
 }

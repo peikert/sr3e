@@ -3,6 +3,7 @@ import { availableSorceryDice } from "../../spells/magicDefenseAccess";
 export type SkillSubSchema = {
     value?: number;
     linkedAttribute?: string;
+    skillGroup?: string;
     specializations?: Array<{ value?: number; name?: string }>;
 };
 
@@ -76,16 +77,18 @@ export function resolveLinkedSkill(
     };
 }
 
-// Candidates for the "defaulting to a related skill/specialization" picker
-// (SR3E p.84): every skill and specialization the actor owns that shares the
-// same linkedAttribute as the skill being defaulted from — the "group"
-// concept is honorary in this system (no formal skill-group model), left to
-// the player/GM to judge which options actually make sense.
 export type DefaultingCandidate = {
     linkedSkillId: string; // skillId, or "skillId::specIndex" for a specialization
     label: string;
     rating: number;
 };
+
+function attributeCategory(attribute: string | undefined): string | undefined {
+    if (["body", "quickness", "strength"].includes(attribute ?? "")) return "physical";
+    if (["charisma", "intelligence", "willpower"].includes(attribute ?? "")) return "mental";
+    if (["reaction", "magic", "essence"].includes(attribute ?? "")) return "special";
+    return undefined;
+}
 
 export function listDefaultingCandidates(
     actor: Actor,
@@ -94,14 +97,29 @@ export function listDefaultingCandidates(
 ): DefaultingCandidate[] {
     const skills = actor.items.contents ?? [];
     const candidates: DefaultingCandidate[] = [];
+    const source = skills.find(item => item.type === "skill" && item.id === excludeSkillId);
+    const sourceSystem = source?.system as SkillSystem | undefined;
+    const group = sourceSystem?.skillType === "active"
+        ? (sourceSystem.activeSkill?.skillGroup ?? "").trim().normalize("NFKC").toLowerCase()
+        : null;
 
     for (const item of skills) {
         if (item.type !== "skill" || item.id === excludeSkillId) continue;
-        const ss = resolveSubSchema(item.system as SkillSystem);
-        if (ss.linkedAttribute !== linkedAttributeKey) continue;
+        const system = item.system as SkillSystem;
+        const ss = resolveSubSchema(system);
+        if (group !== null) {
+            const sourceCategory = attributeCategory(linkedAttributeKey);
+            const candidateCategory = attributeCategory(ss.linkedAttribute);
+            if (!group || system.skillType !== "active"
+                || (ss.skillGroup ?? "").trim().normalize("NFKC").toLowerCase() !== group
+                || (sourceCategory && candidateCategory && sourceCategory !== candidateCategory)) continue;
+        } else if (ss.linkedAttribute !== linkedAttributeKey) continue;
 
-        candidates.push({ linkedSkillId: item.id, label: item.name ?? "Skill", rating: ss.value ?? 0 });
+        if ((ss.value ?? 0) > 0) {
+            candidates.push({ linkedSkillId: item.id, label: item.name ?? "Skill", rating: ss.value ?? 0 });
+        }
         (ss.specializations ?? []).forEach((spec, i) => {
+            if ((spec.value ?? ss.value ?? 0) <= 0) return;
             candidates.push({
                 linkedSkillId: `${item.id}::${i}`,
                 label: `${item.name ?? "Skill"} — ${spec.name ?? "Specialization"}`,

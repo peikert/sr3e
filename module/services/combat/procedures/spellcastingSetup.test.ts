@@ -67,6 +67,38 @@ describe("buildSpellcastingSetup", () => {
         expect(setup.initialPoolKey).toBe("spell");
     });
 
+    it("applies only the matching magician category's dice and target number modifiers", () => {
+        const magic = {
+            name: "Bear", type: "magic",
+            system: { awakened: { archetype: "magician" }, magicianData: { spellModifiers: [
+                { category: "combat", dice: 2, targetNumber: -1 },
+                { category: "detection", dice: -2, targetNumber: 3 },
+            ] } },
+        };
+        const setup = buildSpellcastingSetup(actor([sorcery, magic]), spell());
+        expect(setup.rollState.dice).toBe(8);
+        expect(setup.sorceryBonusDice).toBe(2);
+        expect(setup.rollState.modifiers).toContainEqual({ id: "magic-category", name: "Bear", value: -1 });
+        const detection = buildSpellcastingSetup(actor([sorcery, magic]), spell({ category: "detection" }));
+        expect(detection.rollState.dice).toBe(4);
+        expect(detection.rollState.modifiers).toContainEqual({ id: "magic-category", name: "Bear", value: 3 });
+        expect(buildSpellcastingSetup(actor([sorcery, magic]), spell({ category: "health" })).rollState.dice).toBe(6);
+    });
+
+    it("does not apply an adept's stored modifiers and never produces negative dice", () => {
+        const magic = {
+            name: "Magic", type: "magic",
+            system: { awakened: { archetype: "adept" }, magicianData: { spellModifiers: [
+                { category: "combat", dice: -20, targetNumber: 2 },
+            ] } },
+        };
+        expect(buildSpellcastingSetup(actor([sorcery, magic]), spell()).rollState.dice).toBe(6);
+        magic.system.awakened.archetype = "magician";
+        const setup = buildSpellcastingSetup(actor([sorcery, magic]), spell());
+        expect(setup.rollState.dice).toBe(0);
+        expect(setup.sorceryBonusDice).toBe(-20);
+    });
+
     it("uses Hexerei as the base dice skill in German", () => {
         const hexerei = { id: "hexerei", name: "Hexerei", type: "skill", system: { skillType: "active", activeSkill: { value: 5 } } };
         const setup = buildSpellcastingSetup(actor([hexerei]), spell());
@@ -232,6 +264,19 @@ describe("buildSpellcastingSetup", () => {
         ]);
         const sustained = a.getFlag("sr3e", "sustainedSpells") as any[];
         expect(sustained[0].appliedEffectUuid).toBe("Actor.a1.ActiveEffect.e1");
+    });
+
+    it("uses the actual modified target number when resolving sustained effects", async () => {
+        const createEmbeddedDocuments = vi.fn().mockResolvedValue([{ uuid: "Actor.a1.ActiveEffect.e1" }]);
+        const a = actor([sorcery], [], createEmbeddedDocuments);
+        const setup = buildSpellcastingSetup(a, spell({
+            duration: { type: "sustained" },
+            effect: { algorithm: "attributeModPerTwo", targetPath: "system.attributes.reaction.mod", scope: "caster" },
+        }));
+        await setup.commitFn({ ...rollWithResults([4, 4, 6, 6]), options: { targetNumber: 6 } }, a);
+        expect(createEmbeddedDocuments).toHaveBeenCalledWith("ActiveEffect", [
+            expect.objectContaining({ changes: [expect.objectContaining({ value: "1" })] }),
+        ]);
     });
 
     it("does not create an effect when the spell has no effect algorithm", async () => {

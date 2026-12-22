@@ -58,6 +58,20 @@ describe("executeSimpleFlow", () => {
         delete (globalThis as Record<string, unknown>).ChatMessage;
     });
 
+    it("passes the open-test defaulting penalty to both the commit and chat", async () => {
+        const create = vi.fn().mockResolvedValue(undefined);
+        (globalThis as Record<string, unknown>).ChatMessage = { getSpeaker: () => ({}), create };
+        const commit = vi.fn().mockResolvedValue(undefined);
+        const s = { ...setup(true, commit), openTest: true };
+        const state = { ...s.rollState, modifiers: [{ id: "defaulting-attribute", name: "defaulting-attribute", value: 4, forbidPool: true }] };
+        await executeSimpleFlow(s, state, await makeRoll(), { id: "actor", name: "Runner" });
+        expect(commit).toHaveBeenCalledWith(expect.objectContaining({
+            options: expect.objectContaining({ openTestDefaultingPenalty: 4, targetNumber: null }),
+        }), expect.anything());
+        expect(create.mock.calls[0]?.[0].content).toContain("5 − 4 = 1");
+        delete (globalThis as Record<string, unknown>).ChatMessage;
+    });
+
     it("publishes the Jackpoint login result and counts successes at the final target number", async () => {
         const createFn = vi.fn().mockResolvedValue(undefined);
         (globalThis as Record<string, unknown>).ChatMessage = {

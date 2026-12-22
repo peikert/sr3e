@@ -12,6 +12,7 @@ import {
 import { updateActorDisplayName } from "../../../foundry/hooks/tokenActorName";
 import ActorImage from "./ActorImage.svelte";
 import CreatureDetails from "./CreatureDetails.svelte";
+import MagicSelection from "./MagicSelection.svelte";
 
 let { actor: _actor, config = CONFIG.SR3E }: { actor: SR3EActor; config?: any } = $props();
 const actor = untrack(() => _actor);
@@ -264,6 +265,9 @@ const metatypeName = $derived(metatype?.name || actor.system?.profile?.metaType 
          </div>
          {/if}
 
+         {#if ($creatureCategory ?? "metahuman") === "metahuman"}
+            <MagicSelection {actor} />
+         {/if}
       </div>
    </details>
 

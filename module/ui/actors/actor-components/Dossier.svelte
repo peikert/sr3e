@@ -221,7 +221,9 @@ $effect(() => {
             {:else if $activeTabStore === "language"}
                <SkillsLanguage {actor} skills={languageSkills} />
             {:else if $activeTabStore === "grimoire" && hasGrimoireTab}
-               <Grimoire {actor} items={[...spellItems, ...adeptPowerItems, ...metamagicItems]} />
+               {#key `${magicItems[0]?.id ?? ""}:${magicItems[0]?.system?.awakened?.archetype ?? ""}`}
+                  <Grimoire {actor} items={[...spellItems, ...adeptPowerItems, ...metamagicItems]} />
+               {/key}
             {:else if section === "gear" && $activeTabStore === "inventory"}
                <RandomInventory {actor} />
                <GearTables {actor} categoryKeys={["weapon", "ammunition", "wearable", "focus", "tech"]} showWeight />

@@ -1,15 +1,13 @@
 <script lang="ts">
-import { onDestroy, onMount, untrack } from "svelte";
+import { onDestroy, untrack } from "svelte";
 import { writable } from "svelte/store";
 import { sumMods, poolCap, upsertMod, removeMod } from "../../services/combat/modifierList";
-import { computeDefaulting } from "../../services/combat/defaultingRules";
+import { computeDefaulting, defaultingAttributeRating } from "../../services/combat/defaultingRules";
 import { resolveLinkedSkill, listDefaultingCandidates, type DefaultingCandidate } from "../../services/combat/procedures/resolveLinkedSkill";
 import { difficultyLabel } from "../../services/combat/procedures/composerHelpers";
 import {
     getComposerState,
     clearComposerState,
-    registerComposerForActor,
-    unregisterComposerForActor,
 } from "../../services/combat/procedures/composerService.svelte";
 import { executeProcedure } from "../../services/combat/orchestration/executeProcedure";
 import { spendProcedureFocus, spendProcedurePool } from "../../services/combat/procedures/poolSpend";
@@ -25,7 +23,7 @@ import { StoreManager } from "../../utilities/StoreManager.svelte";
 import type { ProcedureSetup } from "../../services/combat/procedures/simpleSetups";
 import type { RollState, Modifier } from "../../services/combat/engine/types";
 
-const p = $props<{ actor?: unknown; actorId?: string }>();
+const p = $props<{ actor?: unknown; actorId?: string; onClose?: () => void | Promise<void>; shouldClearState?: () => boolean }>();
 const hasActorProp = untrack(() => !!p.actor);
 const actor = untrack(() => p.actor) as any ?? { uuid: "sr3e-roll-composer-test", id: "sr3e-roll-composer-test", system: { karma: { karmaPool: { value: 0 } } } };
 const actorId = untrack(() => p.actorId ?? actor.id ?? "sr3e-roll-composer-test");
@@ -72,6 +70,15 @@ const DEFAULTING_MOD_ID = "defaulting-attribute";
 // sibling specialization (SR3E p.84) — shown whenever Defaulting mode is
 // selected, regardless of whether the current skill itself has dice.
 const showDefaultingPicker = $derived(isDefaulting);
+const linkedAttributeRating = $derived(
+    setup?.defaultingAttributeKey ? defaultingAttributeRating(actor, setup.defaultingAttributeKey) : null,
+);
+const linkedAttributeLabel = $derived.by(() => {
+    const key = setup?.defaultingAttributeKey;
+    if (!key) return "";
+    const translation = (CONFIG.SR3E.ATTRIBUTES as Record<string, string> | undefined)?.[key];
+    return translation ? localize(translation) : key;
+});
 
 const defaultingCandidates = $derived.by<DefaultingCandidate[]>(() => {
     if (!showDefaultingPicker || !setup?.defaultingAttributeKey) return [];
@@ -82,14 +89,19 @@ const defaultingResult = $derived.by(() => {
     if (!isDefaulting || !setup) return null;
     const attrKey = setup.defaultingAttributeKey ?? null;
     const caller = { system: actor.system, getFlag: () => $magicDefenseStore };
+    const nonDefaultingMods = [...baseModifiers, ...composerState.programModifiers];
 
     if (selectedDefaultCandidateId) {
+        if (!defaultingCandidates.some(candidate => candidate.linkedSkillId === selectedDefaultCandidateId)) {
+            return { mode: "none" as const, dice: 0, mods: [] };
+        }
         const resolved = resolveLinkedSkill(actor, selectedDefaultCandidateId);
-        if (resolved) return computeDefaulting(resolved.skill, resolved.specIndex, resolved.linkedAttribute, caller, targetNumber, baseModifiers);
+        if (resolved) return computeDefaulting(resolved.skill, resolved.specIndex, resolved.linkedAttribute, caller, targetNumber, nonDefaultingMods, setup.openTest);
+        return { mode: "none" as const, dice: 0, mods: [] };
     }
 
     if (!attrKey) return null;
-    return computeDefaulting(null, null, attrKey, caller, targetNumber, baseModifiers);
+    return computeDefaulting(null, null, attrKey, caller, targetNumber, nonDefaultingMods, setup.openTest);
 });
 
 const defaultingMod = $derived.by<Modifier | null>(() => {
@@ -115,13 +127,13 @@ const difficulty = $derived(difficultyLabel(finalTN));
 // blocked it (computeDefaulting returned mode "none") — rolling now would
 // silently use the linked skill's own (0) rating with no defaulting bonus
 // at all, which is never what the player intended by selecting Defaulting.
-const defaultingBlocked = $derived(isDefaulting && defaultingResult?.mode === "none");
+const defaultingBlocked = $derived(isDefaulting && (!defaultingResult || defaultingResult.mode === "none"));
 const canSubmit = $derived(finalTN >= 2 && !!setup && !defaultingBlocked && !setup.blockReason);
 const effectiveDice = $derived.by(() => {
-    if (defaultingResult && defaultingResult.mode !== "none") return defaultingResult.dice;
+    if (isDefaulting) return defaultingResult?.mode !== "none" ? (defaultingResult?.dice ?? 0) : 0;
     if (setup?.sorceryBaseDice !== undefined) {
-        return availableSorceryDice({ getFlag: () => $magicDefenseStore }, { type: "skill", name: "Sorcery" }, setup.sorceryBaseDice)
-            + (setup.sorceryBonusDice ?? 0);
+        return Math.max(0, availableSorceryDice({ getFlag: () => $magicDefenseStore }, { type: "skill", name: "Sorcery" }, setup.sorceryBaseDice)
+            + (setup.sorceryBonusDice ?? 0));
     }
     return setup?.rollState.dice ?? 0;
 });
@@ -195,6 +207,7 @@ $effect(() => {
     }
 });
 $effect(() => { if (focusDice > focusAvailable) focusDice = Math.max(0, focusAvailable); });
+$effect(() => { if (isDefaulting && focusDice > 0) focusDice = 0; });
 $effect(() => { if (karmaDice > karmaCap) karmaDice = Math.max(0, karmaCap); });
 $effect(() => { if (!showDefaultingPicker && selectedDefaultCandidateId) selectedDefaultCandidateId = ""; });
 
@@ -214,10 +227,9 @@ export function open(newSetup: ProcedureSetup): void {
     karmaDice = 0;
     selectedForce = newSetup.forceControl?.value ?? 1;
     selectedDamageLevel = newSetup.damageLevelControl?.value ?? "m";
-    // Item-configured defaulting (weapon.system.isDefaulting) pre-selects
-    // Defaulting mode and its substitute skill — the player can still
-    // change either before confirming.
-    isDefaulting = newSetup.itemDefaultsOnRoll ?? false;
+    // Required requests cannot be switched back to a regular roll; item-configured
+    // defaulting is only preselected and remains optional.
+    isDefaulting = newSetup.defaultingRequired ?? newSetup.itemDefaultsOnRoll ?? false;
     selectedDefaultCandidateId = newSetup.defaultingPreselectedSkillId ?? "";
     composerState.isOpen = true;
     composerState.programModifiers = [];
@@ -275,7 +287,7 @@ function onReset(): void {
     karmaDice = 0;
     selectedForce = setup?.forceControl?.value ?? 1;
     selectedDamageLevel = setup?.damageLevelControl?.value ?? "m";
-    isDefaulting = false;
+    isDefaulting = setup?.defaultingRequired ?? false;
     selectedDefaultCandidateId = "";
     composerState.selectedPoolKeys = [];
     composerState.selectedFocusKey = null;
@@ -290,6 +302,7 @@ function onClose(): void {
     composerState.poolAvailableOverrides = null;
     composerState.programModifiers = [];
     setup = null;
+    void p.onClose?.();
 }
 
 async function onConfirm(): Promise<void> {
@@ -330,6 +343,8 @@ async function onConfirm(): Promise<void> {
     setup = null;
     poolDiceByKey = {};
     showPoolMenu = false;
+
+    await p.onClose?.();
 
     const updates: Record<string, unknown> = {};
     for (const entry of usedPools) {
@@ -384,15 +399,10 @@ function removeModById(id: string): void {
     baseModifiers = removeMod(baseModifiers, id);
 }
 
-onMount(() => registerComposerForActor(actorId, open));
 onDestroy(() => {
     Hooks.off("updateCombat", combatHookId);
     Hooks.off("deleteCombat", deleteCombatHookId);
-    // Only the instance that still owns the registration may clear the shared
-    // per-actor state — a superseded instance clearing it would split state
-    // between the surviving composer and DicePools/MatrixProgramCard, which
-    // re-fetch a fresh object from the map.
-    if (unregisterComposerForActor(actorId, open)) clearComposerState(actorId);
+    if (p.shouldClearState?.() ?? true) clearComposerState(actorId);
     if (hasActorProp) storeManager.Unsubscribe(actor);
 });
 </script>
@@ -414,8 +424,9 @@ onDestroy(() => {
                         <button class="composer-btn-reset" onclick={onReset} title="Reset">↺</button>
                         <button class="composer-btn-close" onclick={onClose} title="Close">✕</button>
                     </div>
+                    <p class="composer-unit-meta">{localize(CONFIG.SR3E.COMMON.baseDice)}: {effectiveDice}</p>
                 </div>
-                {#if !setup.openTest && setup.defaultingAttributeKey}
+                {#if setup.defaultingAttributeKey && !setup.defaultingRequired}
                 <select bind:value={isDefaulting} class="roll-composer-type-select">
                     <option value={false}>Regular roll</option>
                     <option value={true}>Defaulting</option>
@@ -425,21 +436,27 @@ onDestroy(() => {
         </div>
 
         {#if showDefaultingPicker}
-        <!-- Defaulting target: pick a related skill/specialization sharing
-             the same linked attribute, or leave unset to default straight
-             to the attribute (SR3E p.84-85). Honor-system/GM-blessed —
-             nothing here enforces "same skill group" beyond the attribute match. -->
+        <!-- Default to the linked attribute or an eligible related skill. -->
         <div class="attribute-card composer-unit">
             <div class="attribute-card-shadow"></div>
             <div class="attribute-card-outline">
                 <div class="attribute-card-displayarea"></div>
                 <h3 class="no-margin">Default To</h3>
                 <select bind:value={selectedDefaultCandidateId} class="roll-composer-type-select">
-                    <option value="">Linked Attribute Only</option>
+                    <option value="">{localize(CONFIG.SR3E.COMMON.linkedDefaultAttribute)}: {linkedAttributeLabel} ({linkedAttributeRating ?? 0})</option>
                     {#each defaultingCandidates as candidate (candidate.linkedSkillId)}
                         <option value={candidate.linkedSkillId}>{candidate.label} ({candidate.rating})</option>
                     {/each}
                 </select>
+                {#if !selectedDefaultCandidateId && linkedAttributeRating === null}
+                    <p class="composer-unit-meta composer-unit-meta--warning">{localize(CONFIG.SR3E.COMMON.defaultAttributeUnavailable)}</p>
+                {/if}
+                {#if setup.openTest && defaultingMod}
+                    <p class="composer-unit-meta">Open test: subtract {defaultingMod.value} from the highest die.</p>
+                {/if}
+                {#if setup.openTest && defaultingBlocked}
+                    <p class="composer-unit-meta composer-unit-meta--warning">Can't default: the selected skill is unavailable.</p>
+                {/if}
             </div>
         </div>
         {/if}
@@ -522,7 +539,7 @@ onDestroy(() => {
                 </div>
                 {#if defaultingBlocked}
                     <p class="composer-unit-meta composer-unit-meta--center composer-unit-meta--warning">
-                        Can't default: TN is 8 or higher before the defaulting modifier (SR3E p.85)
+                        Can't default: the selected skill is unavailable or TN is 8 or higher before the defaulting modifier.
                     </p>
                 {/if}
             </div>
@@ -593,7 +610,6 @@ onDestroy(() => {
                     </div>
                 </div>
             {/each}
-            {#if !isDefaulting || composerState.selectedPoolKeys.length > 0}
                 {#if poolChoices.length > 0}
                     <div class="attribute-card composer-unit composer-unit--hint">
                         <div class="attribute-card-shadow"></div>
@@ -613,7 +629,6 @@ onDestroy(() => {
                             {/if}
                         </div>
                     </div>
-                {/if}
             {/if}
         {/if}
 

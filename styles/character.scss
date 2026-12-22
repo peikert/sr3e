@@ -31,6 +31,7 @@ form.application.sheet.sr3e.mechanical {
       height: 100%;
       min-height: 0;
       overflow: auto;
+      scrollbar-gutter: stable;
       padding: 0.55rem;
       margin-inline: 0.55rem;
       border-radius: 0.5rem;
@@ -42,7 +43,8 @@ form.application.sheet.sr3e.mechanical {
 }
 
 .application.sr3e.matrix-host-manager .window-content,
-.application.sr3e.matrix-run-monitor .window-content {
+.application.sr3e.matrix-run-monitor .window-content,
+.application.sr3e.standalone-roll-composer .window-content {
    min-height: 0;
    overflow-x: hidden;
    overflow-y: auto;
@@ -82,7 +84,6 @@ form.application.sheet.sr3e.mechanical > header.window-header {
       font-size: 0.8rem;
       font-weight: bold;
       letter-spacing: 0.15em;
-      text-transform: uppercase;
       color: #e0b04a;
       background: transparent;
       cursor: pointer;
@@ -106,6 +107,31 @@ form.application.sheet.sr3e.mechanical > header.window-header {
       margin-left: 0;
    }
 
+}
+
+.application.sr3e.minimized {
+   width: var(--minimized-width) !important;
+}
+
+.application.sr3e:is(.minimizing, .minimized) > .window-header {
+   > :not(.window-title, .window-icon, [data-action="close"], [data-sr3e-minimize-control]) {
+      display: none;
+   }
+
+   > .window-title {
+      flex: 0 0 auto;
+      max-width: none;
+      overflow: visible;
+      text-overflow: clip;
+   }
+
+   > [data-sr3e-minimize-control] {
+      display: flex;
+   }
+}
+
+.application.sr3e:is(.minimizing, .minimized, .maximizing) > .window-content {
+   display: none !important;
 }
 
 .character-sheet-layout {
@@ -146,6 +172,7 @@ form.application.sheet.sr3e.mechanical > header.window-header {
       inset: 0.5rem;
       overflow-y: auto;
       overflow-x: hidden;
+      scrollbar-gutter: stable;
 
       .profile-img-btn {
          width: min(100%, 12rem);
@@ -288,6 +315,7 @@ form.application.sheet.sr3e.mechanical > header.window-header {
       inset: 0.5rem;
       overflow-y: auto;
       overflow-x: hidden;
+      scrollbar-gutter: stable;
    }
 }
 
@@ -326,6 +354,7 @@ form.application.sheet.sr3e.mechanical > header.window-header {
    flex: 1 1 auto;
    min-height: 0;
    overflow: auto;
+   scrollbar-gutter: stable;
    background: transparent;
 }
 

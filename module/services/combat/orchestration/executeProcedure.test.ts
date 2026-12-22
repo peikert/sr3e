@@ -54,6 +54,19 @@ describe("executeProcedure", () => {
         await executeProcedure(setup({ commitFn: fn }), actor());
         expect(fn).toHaveBeenCalledOnce();
     });
+    it("does not start a TN-based contest for an open test with a selected target", async () => {
+        vi.stubGlobal("ChatMessage", { create: vi.fn().mockResolvedValue(undefined) });
+        const commit = vi.fn().mockResolvedValue(undefined);
+        const open = setup({
+            openRoll: true, openTest: true, selfPublish: true,
+            defenseHint: { type: "skill", key: "skill", tnMod: 0, tnLabel: "Skill" },
+            commitFn: commit,
+        });
+        const result = await executeProcedure(open, actor(), { targets: [{ id: "target" }], advanced: true });
+        expect(result.succeeded).toBe(true);
+        expect(commit).toHaveBeenCalledOnce();
+        vi.unstubAllGlobals();
+    });
     it("lock-denied when advanced lock held", async () => {
         let unblock!: () => void;
         const held = new Promise<void>(r => { unblock = r; });
