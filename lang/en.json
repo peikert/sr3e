@@ -4,18 +4,27 @@
       "gamemasterscreen": "Game Master's Screen",
       "rollRequestAllPlayers": "All players",
       "rollRequestAttribute": "Attribute",
+      "rollRequestCustomSpecialization": "Enter a different specialization…",
       "rollRequestHidden": "hidden",
       "rollRequestHiddenOption": "Hidden roll (only the GM sees the result)",
+      "rollRequestInvalidTokens": "Tokens without a character are skipped for the roll request.",
       "rollRequestNoActor": "No character available for this roll request. As GM, select a token first.",
       "rollRequestNoSkill": "has no matching skill",
+      "rollRequestNoSpecialization": "No specialization",
+      "rollRequestNoTokens": "Select character tokens on the scene first.",
       "rollRequestOpenRoll": "Open roll (no target number)",
       "rollRequestRequested": "Roll requested",
       "rollRequestRoll": "Roll",
+      "rollRequestSelectedPlayers": "Selected players",
+      "rollRequestSelectedTokens": "Selected tokens",
       "rollRequestSend": "Request roll",
       "rollRequestSkill": "Skill",
+      "rollRequestSkillSearch": "Search skills",
+      "rollRequestSpecialization": "Specialization",
       "rollRequestTab": "Roll Request",
       "rollRequestTarget": "Request from",
-      "rollRequestTargetNumber": "Target number"
+      "rollRequestTargetNumber": "Target number",
+      "rollRequestTokenRouting": "Online players roll for their characters; the GM rolls for NPCs and offline players."
     },
     "actorTypes": {
       "broadcaster": "Broadcaster",
@@ -147,6 +156,10 @@
       "main": "Main",
       "notes": "Notes"
     },
+    "chat": {
+      "baseDie": "Base die from a skill, attribute, or other source.",
+      "poolDie": "Additional die from a spent dice pool."
+    },
     "combat": {
       "complex": "Complex",
       "free": "Free",
@@ -176,10 +189,17 @@
     },
     "common": {
       "average": "Average",
+      "baseDice": "Base dice",
       "commit": "Commit",
+      "defaultAttributeUnavailable": "The linked attribute is unavailable.",
       "endTurn": "End Turn",
+      "linkedDefaultAttribute": "Linked attribute",
       "max": "Max",
-      "min": "Min"
+      "min": "Min",
+      "minimizeWindow": "Minimize window",
+      "restoreWindow": "Restore window",
+      "rollComposer": "Roll",
+      "rollComposerOpenFailed": "The roll window could not be opened. See the console for details."
     },
     "creation": {
       "activePoints": "Active Points",
@@ -217,6 +237,7 @@
       "personaImageChoose": "Choose persona image",
       "personaImageDefault": "No persona image selected; the character image will be used.",
       "personaImageError": "The persona image could not be saved. See the console for details.",
+      "personaName": "Persona name",
       "personaSceneRequired": "Open a scene to create a persona token.",
       "personaSum": "Persona Sum",
       "personaTokenCreate": "Create persona token on scene",
@@ -566,6 +587,8 @@
     },
     "inventory": {
       "augmentations": "Augmentations",
+      "catalogAll": "All",
+      "catalogCategory": "Category",
       "effects": "Active Effects",
       "equipped": "Equipped",
       "favourites": "Favourites",
@@ -709,6 +732,7 @@
       "R": "Restricted"
     },
     "loot": {
+      "chestCreditNote": "Drag a credit stick onto a character or another loot chest to transfer it.",
       "chestName": "Name",
       "contents": "Loot",
       "createChest": "Create loot chest",
@@ -748,16 +772,25 @@
     "magic": {
       "archetype": "Archetype",
       "aspect": "Aspect",
+      "bonusDice": "Bonus dice",
       "canAstrallyProject": "Can Astrally Project",
+      "category": "Spell category",
       "drainResistanceAttribute": "Drain Resistance",
+      "editMagic": "Edit magical ability",
       "magician": "Magician",
       "magicianType": "Mage Type",
       "powerPoints": "Power Points",
       "priority": "Priority",
+      "removeConfirm": "Remove the magical ability and its individual settings? Magic will be set to 0; existing spells and powers remain.",
+      "saveError": "Could not save magical ability. See the console for details.",
+      "selection": "Magical ability",
       "shamannote": "Shamanic Totem",
+      "spellModifiers": "Individual spell modifiers",
       "spellPoints": "Spell Points",
+      "targetModifier": "Target number modifier",
       "totem": "Totem",
-      "tradition": "Tradition"
+      "tradition": "Tradition",
+      "unawakened": "Unawakened"
     },
     "magicianTypes": {
       "aspectedmage": "Aspected Mage",

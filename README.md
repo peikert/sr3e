@@ -20,11 +20,21 @@ The system follows a four-layer model: **Svelte UI → Service Layer → IStoreM
 
 GMs can open **Skill Catalog** from the Items directory to manage shared active, knowledge, and language skill definitions in a table. Definitions include the linked attribute, description, associated dice pool (for active skills), and suggested specializations. Character sheets can add skills from this catalog; ratings and learned specializations remain specific to each character. Existing character skills are linked to matching definitions automatically when a GM loads the world. Definitions with conflicting data are kept separate, and catalog entries already used by characters cannot be deleted.
 
+The catalog's import/export buttons use an Obsidian Markdown table with `Name`, `Attribute`, `Type`, `Dice Pool`, `Specialization`, and `SkillGroup` columns; specializations are comma-separated. An optional `Description` column is also supported. Existing TSV files can still be imported. Importing Markdown preserves existing descriptions when the column is absent and combines specialization options. For active skills, matching non-empty `SkillGroup` values determine which other skills and specializations can be used for defaulting; update the catalog to synchronize linked character skills.
+
+Advanced rolls open in a separate movable window identified by the actor's name. Closing the character sheet does not close the roll window, and requested rolls can be made without opening the sheet.
+
 ## Critters and spirits
 
 Create a Character using free creation, open **Details**, and choose Critter or Spirit in edit mode. Enter the species or spirit type, variant, awakening, astral nature, and current state independently; spirits also have a manual Force field. Reaction, Magic, initiative dice, and movement can be edited manually for these categories. Critter / Spirit Power items can be created on the sheet or added from world items and compendiums.
 
 These fields and power descriptions are informational: Force does not calculate attributes or powers, and astral states, summoning, services, and power effects are not automated. Awakening here does not replace the existing magician/adept setup. Changing an existing character's category does not remove its metatype or associated effects; use a free character to start from scratch. Wards are not represented as creatures.
+
+## Magical characters
+
+Create Magic items in the world as templates. In a metahuman character's **Details**, edit mode offers those templates under **Magical ability**, defaulting to Unawakened. Selecting one creates an embedded copy; the edit button opens that character's copy for tradition, aspect, totem, and per-spell-category dice and target-number modifiers. Switching templates preserves the character's totem, category modifiers, spell points, and adept power points. Removing the ability requires confirmation and deletes those individual settings; spells and adept powers remain.
+
+Category modifiers apply to spellcasting, not drain or summoning. Totem and element rules must be entered manually; summoning restrictions and modifiers are not automated.
 
 ## Random NPC inventory
 
@@ -34,7 +44,7 @@ Gadgets added from the gear catalog start at quantity one. Change the quantity i
 
 ## Loot
 
-The GM can enable or disable looting for an individual scene token using the box icon in its token HUD. Players can click a visible enabled token to take or deposit inventory items. The GM can also create a loot chest from the Actors directory, fill its character inventory, and select which players may open it. Invitations appear in those players' chat; the chest actor can also be dragged onto a scene. Use **Share loot chest** to change or revoke access and send another invitation.
+The GM can enable or disable looting for an individual scene token using the box icon in its token HUD. Players can click a visible enabled token to take or deposit inventory items. The GM can also create a loot chest from the Actors directory, fill it for free via the catalog or item drops, use the random inventory generator, and select which players may open it. Generated credit sticks are shown on the chest sheet but must be handled separately. Invitations appear in those players' chat; the chest actor can also be dragged onto a scene. Use **Share loot chest** to change or revoke access and send another invitation.
 
 Players need an assigned character they own, and an active GM must remain connected to coordinate transfers. One entire inventory item is moved per action; currency and non-inventory items are not transferred. Loot windows refresh after another player takes or deposits an item. Linked tokens share their actor's inventory; unlinked tokens have separate inventories. Chest tokens must stay linked to their actor so the scene and chat show the same contents. Transferred equipment is unequipped, weapon ammunition/skill links are cleared, and transferred foci lose their previous binding.
 

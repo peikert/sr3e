@@ -4,18 +4,27 @@
       "gamemasterscreen": "Game Master's Screen",
       "rollRequestAllPlayers": "Alle Spieler",
       "rollRequestAttribute": "Attribut",
+      "rollRequestCustomSpecialization": "Andere Spezialisierung eingeben…",
       "rollRequestHidden": "verdeckt",
       "rollRequestHiddenOption": "Verdeckter Wurf (nur der GM sieht das Ergebnis)",
+      "rollRequestInvalidTokens": "Tokens ohne Charakter werden bei der Probenanforderung übersprungen.",
       "rollRequestNoActor": "Kein Charakter für diese Probenanforderung verfügbar.",
       "rollRequestNoSkill": "hat keine passende Fertigkeit",
+      "rollRequestNoSpecialization": "Keine Spezialisierung",
+      "rollRequestNoTokens": "Bitte zuerst Charakter-Tokens auf der Szene markieren.",
       "rollRequestOpenRoll": "RollRequestOpenRoll",
       "rollRequestRequested": "Probe angefordert",
       "rollRequestRoll": "Würfeln",
+      "rollRequestSelectedPlayers": "Ausgewählte Spieler",
+      "rollRequestSelectedTokens": "Markierte Tokens",
       "rollRequestSend": "Probe anfordern",
       "rollRequestSkill": "Fertigkeit",
+      "rollRequestSkillSearch": "Fertigkeiten suchen",
+      "rollRequestSpecialization": "Spezialisierung",
       "rollRequestTab": "Probe anfordern",
       "rollRequestTarget": "Anfordern von",
-      "rollRequestTargetNumber": "RollRequestTargetNumber"
+      "rollRequestTargetNumber": "RollRequestTargetNumber",
+      "rollRequestTokenRouting": "Online-Spieler würfeln für ihre Charaktere; die Spielleitung würfelt für NSCs und Offline-Spieler."
     },
     "actorTypes": {
       "broadcaster": "Broadcaster",
@@ -86,13 +95,13 @@
     },
     "archetypes": {
       "adept": "Adept",
-      "magician": "Magician"
+      "magician": "Magier"
     },
     "aspects": {
-      "conjurer": "Conjurer",
-      "custom": "Custom",
-      "elementalist": "Elementalist",
-      "sorcerer": "Sorcerer"
+      "conjurer": "Beschwörer",
+      "custom": "Eigener Aspekt",
+      "elementalist": "Elementarist",
+      "sorcerer": "Spruchzauberer"
     },
     "attributes": {
       "attributeVisibilityHint": "Ausgeblendete Attribute bleiben für Proben und Berechnungen verfügbar.",
@@ -147,6 +156,10 @@
       "main": "Main",
       "notes": "Notes"
     },
+    "chat": {
+      "baseDie": "Basiswürfel aus Fertigkeit, Attribut oder anderer Grundlage.",
+      "poolDie": "Zusätzlicher Würfel aus einem eingesetzten Würfelpool."
+    },
     "combat": {
       "complex": "Complex",
       "free": "Free",
@@ -176,10 +189,17 @@
     },
     "common": {
       "average": "Average",
+      "baseDice": "Basiswürfel",
       "commit": "Commit",
+      "defaultAttributeUnavailable": "Das verknüpfte Attribut ist nicht verfügbar.",
       "endTurn": "End Turn",
+      "linkedDefaultAttribute": "Verknüpftes Attribut",
       "max": "Max",
-      "min": "Min"
+      "min": "Min",
+      "minimizeWindow": "Fenster minimieren",
+      "restoreWindow": "Fenster wiederherstellen",
+      "rollComposer": "Probe",
+      "rollComposerOpenFailed": "Das Probenfenster konnte nicht geöffnet werden. Details stehen in der Konsole."
     },
     "creation": {
       "activePoints": "Active Points",
@@ -217,6 +237,7 @@
       "personaImageChoose": "Persona-Bild auswählen",
       "personaImageDefault": "Kein Persona-Bild ausgewählt; das Charakterbild wird verwendet.",
       "personaImageError": "Das Persona-Bild konnte nicht gespeichert werden. Details stehen in der Konsole.",
+      "personaName": "Persona Name",
       "personaSceneRequired": "Öffne eine Szene, um ein Persona-Token zu erstellen.",
       "personaSum": "Persona Sum",
       "personaTokenCreate": "Persona-Token auf Szene erstellen",
@@ -566,6 +587,8 @@
     },
     "inventory": {
       "augmentations": "Augmentations",
+      "catalogAll": "Alle",
+      "catalogCategory": "Kategorie",
       "effects": "Active Effects",
       "equipped": "Equipped",
       "favourites": "Favourites",
@@ -709,6 +732,7 @@
       "R": "Restricted"
     },
     "loot": {
+      "chestCreditNote": "Ziehe einen Credstick auf einen Charakter oder eine andere Loot-Kiste, um ihn zu übertragen.",
       "chestName": "Name",
       "contents": "Beute",
       "createChest": "Loot-Kiste erstellen",
@@ -746,22 +770,31 @@
       "yourInventory": "Dein Inventar"
     },
     "magic": {
-      "archetype": "Archetype",
-      "aspect": "Aspect",
-      "canAstrallyProject": "Can Astrally Project",
-      "drainResistanceAttribute": "Drain Resistance",
-      "magician": "Magician",
-      "magicianType": "Mage Type",
-      "powerPoints": "Power Points",
-      "priority": "Priority",
-      "shamannote": "Shamanic Totem",
-      "spellPoints": "Spell Points",
+      "archetype": "Archetyp",
+      "aspect": "Aspekt",
+      "bonusDice": "Zusatzwürfel",
+      "canAstrallyProject": "Astralprojektion",
+      "category": "Zauberkategorie",
+      "drainResistanceAttribute": "Entzugsattribut",
+      "editMagic": "Magische Begabung bearbeiten",
+      "magician": "Magier",
+      "magicianType": "Magiertyp",
+      "powerPoints": "Kraftpunkte",
+      "priority": "Priorität",
+      "removeConfirm": "Die magische Begabung und ihre individuellen Einstellungen entfernen? Magie wird auf 0 gesetzt; vorhandene Zauber und Kräfte bleiben erhalten.",
+      "saveError": "Die magische Begabung konnte nicht gespeichert werden. Details stehen in der Konsole.",
+      "selection": "Magische Begabung",
+      "shamannote": "Schamanisches Totem",
+      "spellModifiers": "Individuelle Zaubermodifikatoren",
+      "spellPoints": "Zauberpunkte",
+      "targetModifier": "MW-Modifikator",
       "totem": "Totem",
-      "tradition": "Tradition"
+      "tradition": "Tradition",
+      "unawakened": "Nicht erwacht"
     },
     "magicianTypes": {
-      "aspectedmage": "Aspected Mage",
-      "fullmage": "Full Mage"
+      "aspectedmage": "Aspektmagier",
+      "fullmage": "Vollmagier"
     },
     "matrixEditor": {
       "actions": "Matrix-Aktionen",
@@ -1444,8 +1477,8 @@
     },
     "resistanceAttributes": {
       "charisma": "Charisma",
-      "intelligence": "Intelligence",
-      "willpower": "Willpower"
+      "intelligence": "Intelligenz",
+      "willpower": "Willenskraft"
     },
     "skill": {
       "active": "Active",
@@ -1502,9 +1535,9 @@
       "type": "Type"
     },
     "spellCategories": {
-      "combat": "Combat",
-      "detection": "Detection",
-      "health": "Health",
+      "combat": "Kampf",
+      "detection": "Wahrnehmung",
+      "health": "Heilung",
       "illusion": "Illusion",
       "manipulation": "Manipulation"
     },
@@ -1563,9 +1596,9 @@
       "physicalDamage": "Körperlicher Schaden (SR3E)"
     },
     "traditions": {
-      "hermetic": "Hermetic",
-      "other": "Other",
-      "shamanic": "Shamanic"
+      "hermetic": "Hermetisch",
+      "other": "Andere",
+      "shamanic": "Schamanisch"
     },
     "transaction": {
       "amount": "Amount",

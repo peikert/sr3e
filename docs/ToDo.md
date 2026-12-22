@@ -54,6 +54,9 @@ Diese Übersicht fasst umgesetzte Funktionen und bekannte offene Arbeiten rund u
   - Geister und Critter: Charaktere können als Metamensch, Critter oder Geist geführt werden; passende Details und Kräfte lassen sich im Bogen verwalten.
   - Beute von Tokens: Die Spielleitung kann Token zur Plünderung freigeben. Spielende können Gegenstände zwischen dem freigegebenen Token und ihrem eigenen Inventar übertragen.
   - Loot-Boxen: Die Spielleitung kann gemeinsame Beute-Actors erstellen, den Zugriff für Spielende festlegen und Einladungen im Chat verschicken.
+  - Credits können zwischen Tokens und Spielern übertragen werden.
+  - Schulden und Darlehn können angelegt werden.
+  - Credsticks können wie Ojekte behandelt werden.
   - Zufallsinventar: Inventarprofile aus den Würfeltabellen des SR3 Compendiums erzeugen passende Gegenstände oder Geldbeträge; vorhandene Einträge werden berücksichtigt.
   - Spielleitungswerkzeuge für Zeitverwaltung, Würfelproben und Pools sowie ein News-/Broadcast-Werkzeug.
 - **Effekte und Anzeige**
@@ -61,7 +64,7 @@ Diese Übersicht fasst umgesetzte Funktionen und bekannte offene Arbeiten rund u
   - Systemskalierung, Farben, Schrift und Fokusverhalten können angepasst werden.
   - Gesundheitsstrafen und visuelle Zustandsanzeigen unterstützen die Verwaltung von Charakteren.
   - Einführender Systemleitfaden.
-
+  - Bei der anzeige von den würfel im Chat wäre es gut wenn man die pool würfel mit einer leichten hintergrundfarbe versehen könnte damit man pool und skill würfel besser unterscheiden kann.
 ### SR3 Compendium
 
 Das Compendium-Projekt wandelt eine Obsidian-Sammlung für Shadowrun 3 in ein installierbares Foundry-VTT-Modul um.
@@ -106,3 +109,7 @@ Das Compendium-Projekt wandelt eine Obsidian-Sammlung für Shadowrun 3 in ein in
 - Status und Regelumsetzung von Schadenskompensator, Dermalpanzerung, Reflexbooster, Smartgun und Thraumerdämpfer prüfen.
 - Sichtbarkeit von Würfelergebnissen (öffentlich oder privat) klären.
 - Um Charakter zwischen runs zu verschieben : Character Backup und Export. Character Import prüfen. Was passiert mit fehlenden Items, Links und Abhängigkeiten?
+
+
+
+Credstick duplizieren sich immer noch wenn man sie zwichen Tokens oder Loot-Kisten verschiebt.
