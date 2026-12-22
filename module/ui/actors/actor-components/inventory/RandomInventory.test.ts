@@ -103,4 +103,21 @@ describe("random inventory preview", () => {
       expect(screen.getByRole("alert").textContent).toBe("sr3e.inventory.lootDuplicate");
       expect(screen.getAllByLabelText("sr3e.inventory.lootName")).toHaveLength(1);
    });
+
+   it("warns that a chest's generated credit sticks cannot be looted", async () => {
+      vi.stubGlobal("game", { user: { isGM: true } });
+      vi.stubGlobal("ui", { notifications: { error: vi.fn() } });
+      const createEmbeddedDocuments = vi.fn(async (_type: string, items: unknown[]) => items);
+      const actor = { type: "character", isOwner: true, items: { contents: [] }, createEmbeddedDocuments };
+      render(RandomInventory, { props: { actor: actor as never, chest: true } });
+      await fireEvent.click(screen.getByText("sr3e.inventory.lootTitle"));
+      await waitFor(() => expect(screen.getByText("Test")).toBeTruthy());
+      await fireEvent.change(screen.getByLabelText("sr3e.inventory.lootChooseItem"), { target: { value: "1:0" } });
+      await fireEvent.click(screen.getAllByText("sr3e.inventory.lootAddPreview")[0]!);
+      expect(screen.getByText("sr3e.loot.chestCreditNote")).toBeTruthy();
+      await fireEvent.click(screen.getByText("sr3e.inventory.lootAdd"));
+      await waitFor(() => expect(createEmbeddedDocuments).toHaveBeenCalledWith("Item", [
+         expect.objectContaining({ type: "transaction", system: expect.objectContaining({ isCreditStick: true, amount: 10 }) }),
+      ]));
+   });
 });

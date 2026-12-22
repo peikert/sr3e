@@ -28,6 +28,26 @@ function weapon(): LootItem {
 }
 
 describe("loot transfer", () => {
+    it("allows credit-stick transactions to be transferred through loot", async () => {
+        const stick: LootItem = {
+            id: "stick",
+            name: "Runner Stick",
+            type: "transaction",
+            system: { isCreditStick: true },
+            toObject: () => ({
+                name: "Runner Stick",
+                type: "transaction",
+                system: { amount: 500, isCreditStick: true, type: "asset" },
+            }),
+        };
+        const source = actor("source", [stick]);
+        const destination = actor("destination");
+
+        expect(lootItems(source)).toEqual([{ id: "stick", name: "Runner Stick", type: "transaction" }]);
+        await transferLootItem(source, destination, "stick");
+        expect(destination.createEmbeddedDocuments).toHaveBeenCalledWith("Item", [stick.toObject()]);
+    });
+
     it("moves only inventory items and clears actor-specific equipment links", async () => {
         const source = actor("source", [weapon(), { ...weapon(), id: "skill", type: "skill" }]);
         const destination = actor("destination");

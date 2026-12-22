@@ -9,6 +9,8 @@ export type TransactionRow = {
    recurrent: boolean;
    isCreditStick: boolean;
    interestPerMonth: number;
+   counterpartyName: string;
+   debtDirection: string;
    signedAmount: number;
 };
 
@@ -17,6 +19,7 @@ export type EconomyTotals = {
    income: number;
    debts: number;
    expenses: number;
+   receivables: number;
    netWorth: number;
 };
 
@@ -32,11 +35,12 @@ export function economyTotals(rows: TransactionRow[]): EconomyTotals {
       (totals, row) => ({
          assets: totals.assets + (row.type === "asset" ? row.amount : 0),
          income: totals.income + (row.type === "income" ? row.amount : 0),
-         debts: totals.debts + (row.type === "debt" ? row.amount : 0),
+         debts: totals.debts + (row.type === "debt" && row.debtDirection !== "owedToMe" ? row.amount : 0),
          expenses: totals.expenses + (row.type === "expense" ? row.amount : 0),
+         receivables: totals.receivables + (row.type === "debt" && row.debtDirection === "owedToMe" ? row.amount : 0),
          netWorth: totals.netWorth + row.signedAmount,
       }),
-      { assets: 0, income: 0, debts: 0, expenses: 0, netWorth: 0 },
+      { assets: 0, income: 0, debts: 0, expenses: 0, receivables: 0, netWorth: 0 },
    );
 }
 
@@ -53,6 +57,7 @@ function toTransactionRow(item: Record<string, any>): TransactionRow {
    // originalAmount — falling back to the current amount reads as "100%
    // remaining, nothing paid yet" instead of a nonsensical amount/0 fraction.
    const originalAmount = Number(system.originalAmount ?? 0) || amount;
+   const debtDirection = String(system.debtDirection ?? "iOwe");
 
    return {
       id: String(item.id ?? item.name),
@@ -63,12 +68,15 @@ function toTransactionRow(item: Record<string, any>): TransactionRow {
       recurrent: Boolean(system.recurrent),
       isCreditStick: Boolean(system.isCreditStick),
       interestPerMonth: Number(system.interestPerMonth ?? 0),
-      signedAmount: signedAmount(type, amount),
+      counterpartyName: String(system.counterpartyName ?? ""),
+      debtDirection,
+      signedAmount: signedAmount(type, amount, debtDirection),
    };
 }
 
-function signedAmount(type: TransactionKind, amount: number): number {
-   return type === "debt" || type === "expense" ? -amount : amount;
+function signedAmount(type: TransactionKind, amount: number, debtDirection: string): number {
+   if (type === "expense" || (type === "debt" && debtDirection !== "owedToMe")) return -amount;
+   return amount;
 }
 
 function typeRank(type: TransactionKind): number {

@@ -24,6 +24,10 @@ describe("applyPendingInterest", () => {
         expect(applyPendingInterest(debt({ type: "expense" }), "2077-03")).toBeNull();
     });
 
+    it("does not charge interest on debts owed to me", () => {
+        expect(applyPendingInterest(debt({ debtDirection: "owedToMe" }), "2077-03")).toBeNull();
+    });
+
     it("returns null when interestPerMonth is zero or negative", () => {
         expect(applyPendingInterest(debt({ interestPerMonth: 0 }), "2077-03")).toBeNull();
     });

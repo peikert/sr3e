@@ -6,7 +6,7 @@ import {
 } from "../../../../services/items/randomInventory";
 import { localize } from "../../../../services/utilities";
 
-let { actor }: { actor: Actor } = $props();
+let { actor, chest = false }: { actor: Actor; chest?: boolean } = $props();
 let open = $state(false);
 let busy = $state(false);
 let generated = $state(false);
@@ -187,7 +187,9 @@ async function add() {
             </div>
             {#if result.kind === "weapon" && !result.catalogUuid}<p class="loot-hint">{t("WeaponMissing")}</p>{/if}
          {/each}
-         {#if results.some((result) => result.kind === "credit")}<p class="loot-hint">{t("CreditNote")}</p>{/if}
+         {#if results.some((result) => result.kind === "credit")}
+            <p class="loot-hint">{chest ? localize("sr3e.loot.chestCreditNote") : t("CreditNote")}</p>
+         {/if}
          {#if error}<p class="loot-error" role="alert">{error}</p>{/if}
          {#if results.length}<button type="button" disabled={busy} onclick={() => void add()}>{t("Add")}</button>{/if}
       {/if}

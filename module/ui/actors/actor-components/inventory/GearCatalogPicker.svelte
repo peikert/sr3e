@@ -10,13 +10,17 @@ interface Props {
    actor: Actor;
    categories: { key: string; label: () => string; itemTypes: string[] }[];
    placeholder: string;
+   allLabel: string;
+   categoryLabel: string;
+   freeItems?: boolean;
 }
 
-let { actor: actorProp, categories, placeholder }: Props = $props();
+let { actor: actorProp, categories, placeholder, allLabel, categoryLabel, freeItems = false }: Props = $props();
 const actor = untrack(() => actorProp);
 const cats = untrack(() => categories);
 const storeManager: IStoreManager = StoreManager.Instance as IStoreManager;
 storeManager.Subscribe(actor);
+let selectedCategory = $state("all");
 let selectedUuid = $state("");
 let entries = $state<ItemCatalogEntry[]>([]);
 
@@ -34,11 +38,13 @@ const groups = $derived(
          : [];
    })
 );
+const visibleGroups = $derived(selectedCategory === "all" ? groups : groups.filter((group) => group.key === selectedCategory));
+const visibleEntries = $derived(visibleGroups.flatMap((group) => group.entries));
 
 onDestroy(() => storeManager.Unsubscribe(actor));
 
-async function addSelected(): Promise<void> {
-   const catalogItem = groups.flatMap((g) => g.entries).find((entry) => entry.uuid === selectedUuid);
+async function addSelected(uuid = selectedUuid): Promise<void> {
+   const catalogItem = visibleEntries.find((entry) => entry.uuid === uuid);
    if (!catalogItem) return;
 
    try {
@@ -47,7 +53,7 @@ async function addSelected(): Promise<void> {
       const item = sourceItem.type === "gadget"
          ? sourceItem.clone({ "system.quantity": 1 }, { keepId: true })
          : sourceItem;
-      if (hasCommodityProfile(item as any)) {
+      if (!freeItems && hasCommodityProfile(item as any)) {
          // Same flow as drag & drop: the purchase dialog offers pay / debt / free.
          await initiatePurchase(undefined, actor, item, commodityPrice(item as any));
       } else {
@@ -59,7 +65,8 @@ async function addSelected(): Promise<void> {
             ...source.flags,
             sr3e: { ...source.flags?.sr3e, itemCatalog: { uuid: catalogItem.uuid } },
          };
-         await actor.createEmbeddedDocuments("Item", [source]);
+         const created = await actor.createEmbeddedDocuments("Item", [source]);
+         if (created.length !== 1) throw new Error(`Could not create catalog item "${catalogItem.name}".`);
       }
       selectedUuid = "";
    } catch (error) {
@@ -70,9 +77,15 @@ async function addSelected(): Promise<void> {
 </script>
 
 <div class="item-catalog-picker">
-   <select aria-label={placeholder} bind:value={selectedUuid}>
-      <option value="">{placeholder}</option>
+   <select class="catalog-category" aria-label={categoryLabel} bind:value={selectedCategory} onchange={() => (selectedUuid = "")}>
+      <option value="all">{allLabel}</option>
       {#each groups as group (group.key)}
+         <option value={group.key}>{group.label}</option>
+      {/each}
+   </select>
+   <select class="catalog-item" aria-label={placeholder} bind:value={selectedUuid} ondblclick={(event) => void addSelected(event.currentTarget.value)}>
+      <option value="">{placeholder}</option>
+      {#each visibleGroups as group (group.key)}
          {#each [...new Set(group.entries.map((entry) => entry.sourceKey))] as sourceKey (`${group.key}-${sourceKey}`)}
             {@const sourceEntries = group.entries.filter((entry) => entry.sourceKey === sourceKey)}
             <optgroup label={`${group.label} — ${sourceEntries[0].sourceLabel}`}>
@@ -97,6 +110,13 @@ async function addSelected(): Promise<void> {
 
 .item-catalog-picker select {
    min-width: 12rem;
-   flex: 1;
+}
+
+.item-catalog-picker .catalog-category {
+   flex: 0 1 11rem;
+}
+
+.item-catalog-picker .catalog-item {
+   flex: 1 1 14rem;
 }
 </style>

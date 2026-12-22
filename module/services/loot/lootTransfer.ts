@@ -6,6 +6,7 @@ export type LootItem = {
     id: string | null;
     name: string;
     type: string;
+    system?: { isCreditStick?: boolean };
     toObject(): Record<string, unknown>;
 };
 
@@ -20,7 +21,10 @@ export type LootItemSummary = { id: string; name: string; type: string };
 
 export function lootItems(actor: LootActor): LootItemSummary[] {
     return Array.from(actor.items)
-        .filter((item) => item.id && LOOT_ITEM_TYPES.has(item.type))
+        .filter((item) => item.id && (
+            LOOT_ITEM_TYPES.has(item.type)
+            || (item.type === "transaction" && Boolean(item.system?.isCreditStick))
+        ))
         .map((item) => ({ id: item.id!, name: item.name, type: item.type }))
         .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -59,7 +63,10 @@ function transferredItem(item: LootItem): Record<string, unknown> {
 export async function transferLootItem(source: LootActor, destination: LootActor, itemId: string): Promise<void> {
     if (source.uuid === destination.uuid) throw new Error("lootSameActor");
     const item = source.items.get(itemId);
-    if (!item || !item.id || !LOOT_ITEM_TYPES.has(item.type)) throw new Error("lootItemUnavailable");
+    if (!item || !item.id || (!LOOT_ITEM_TYPES.has(item.type)
+        && !(item.type === "transaction" && Boolean(item.system?.isCreditStick)))) {
+        throw new Error("lootItemUnavailable");
+    }
 
     const original = item.toObject();
     const data = transferredItem(item);

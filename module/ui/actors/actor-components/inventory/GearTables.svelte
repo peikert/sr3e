@@ -8,7 +8,7 @@ import { GEAR_CATEGORIES, GEAR_ITEM_TYPES } from "./gearCategories";
 import { INVENTORY_SECONDARY_FLAG } from "./inventoryMode";
 import { inventoryItemWeight } from "../../../../services/gadgets/gadgetQuantity";
 
-const p = $props<{ actor: Actor; categoryKeys: string[]; showWeight?: boolean; emptyText?: string }>();
+const p = $props<{ actor: Actor; categoryKeys: string[]; showWeight?: boolean; emptyText?: string; freeItems?: boolean }>();
 const emptyText = untrack(() => p.emptyText ?? "No gear yet.");
 const actor = untrack(() => p.actor);
 const categories = untrack(() => GEAR_CATEGORIES.filter((c) => p.categoryKeys.includes(c.key)));
@@ -70,7 +70,14 @@ const isOverencumbered = $derived(totalWeight > capacity);
 {/if}
 
 <div class="skill-table-toolbar">
-   <GearCatalogPicker {actor} {categories} placeholder="Choose from catalog…" />
+   <GearCatalogPicker
+      {actor}
+      {categories}
+      placeholder="Choose from catalog…"
+      allLabel={localize(CONFIG.SR3E.INVENTORY.catalogAll)}
+      categoryLabel={localize(CONFIG.SR3E.INVENTORY.catalogCategory)}
+      freeItems={p.freeItems}
+   />
 </div>
 
 {#if visibleCategories.length === 0}

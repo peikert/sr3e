@@ -3,7 +3,7 @@ import { requestDebtRepaymentDelivery } from "./debtRepaymentRelay";
 type TransactionLike = {
     id?: string;
     name?: string;
-    system: { amount: number; creditorId?: string };
+    system: { amount: number; creditorId?: string; debtDirection?: string };
     update?: (data: Record<string, unknown>) => Promise<unknown>;
     delete?: () => Promise<unknown>;
 };
@@ -13,6 +13,7 @@ export async function payDebt(
     creditStick: TransactionLike,
     amount: number,
 ): Promise<{ paid: number }> {
+    if (debt.system.debtDirection === "owedToMe") return { paid: 0 };
     const paid = Math.max(0, Math.min(amount, creditStick.system.amount, debt.system.amount));
     if (paid <= 0) return { paid: 0 };
 

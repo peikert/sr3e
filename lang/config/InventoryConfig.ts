@@ -9,6 +9,7 @@ export const INVENTORY_KEYS = [
   "garagesensorenhancedgunnery", "garagenoriggeradaptation", "garageopposingmaneuverscore",
   "garageterrain", "garageterrainopen", "garageterrainnormal", "garageterrainrestricted", "garageterraintight",
   "totalweight",
+  "catalogAll", "catalogCategory",
   "lootTitle", "lootProfile", "lootProfileError", "lootReload",
   "lootGenerate", "lootReroll", "lootRemove", "lootAdd", "lootClose", "lootName",
   "lootAmount", "lootWeapon", "lootChooseWeapon", "lootWeaponMissing", "lootCreditNote",

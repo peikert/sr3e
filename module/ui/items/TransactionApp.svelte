@@ -10,6 +10,7 @@ import LabeledNumberInput from "./LabeledNumberInput.svelte";
 import LabeledBoolean from "./LabeledBoolean.svelte";
 import FuzzyFinder from "../common-components/FuzzyFinder.svelte";
 import JournalViewer from "../common-components/JournalViewer.svelte";
+import { syncDebtMirrorItem } from "../../services/economy/debtMirrorRelay";
 
 const p = $props<{ item: Item }>();
 const item = untrack(() => p.item);
@@ -18,6 +19,9 @@ const system = item.system as Record<string, any>;
 let name = $state(item.name as string);
 let creditorId = $state<string>(system.creditorId ?? "");
 let creditorOptions = $state<{ value: string; label: string }[]>([]);
+let counterpartyName = $state<string>(system.counterpartyName ?? "");
+let debtDirection = $state<string>(system.debtDirection ?? "iOwe");
+let counterpartyOptions = $state<{ id: string; name: string }[]>([]);
 
 function kvOptions(map: Record<string, string>) {
     return Object.entries(map).map(([value, token]) => ({ value, label: localize(token) }));
@@ -28,7 +32,27 @@ $effect(() => {
         a.type === "character" && ((game as any).user.isGM || a.testUserPermission((game as any).user, "OBSERVER"))
     );
     creditorOptions = actors.map((a: any) => ({ value: a.id, label: a.name }));
+    const sceneActors = Array.from(new Map(
+        (((canvas as any)?.tokens?.placeables ?? [])
+            .map((token: any) => token.actor)
+            .filter((actor: Actor | undefined) => Boolean(actor?.id && actor.name))
+            .map((actor: Actor) => [actor.id, { id: actor.id!, name: actor.name ?? "" }])
+        ),
+    ).values()) as { id: string; name: string }[];
+    counterpartyOptions = sceneActors;
 });
+
+function selectCounterparty(name: string) {
+    counterpartyName = name;
+    const match = counterpartyOptions.find((actor) => actor.name === name);
+    creditorId = match?.id ?? "";
+    void item.update({
+        "system.counterpartyName": name,
+        "system.creditorId": creditorId,
+    }).then(() => {
+        if (item.parent instanceof Actor) void syncDebtMirrorItem(item, item.parent);
+    });
+}
 </script>
 
 <ItemSheetWrapper csslayout="double">
@@ -57,6 +81,39 @@ $effect(() => {
             <LabeledBoolean {item} key="recurrent"    label={localize(CONFIG.SR3E.TRANSACTION.recurrent)}   value={system.recurrent}    path="system" />
             <LabeledBoolean {item} key="isCreditStick" label={localize(CONFIG.SR3E.TRANSACTION.creditstick)} value={system.isCreditStick} path="system" />
         </div>
+        {#if system.type === "debt"}
+            <div class="stat-grid two-column">
+                <label>
+                    Direction
+                    <select
+                        bind:value={debtDirection}
+                        onchange={(e) => {
+                            const direction = (e.target as HTMLSelectElement).value;
+                            void item.update({ "system.debtDirection": direction }).then(() => {
+                                if (item.parent instanceof Actor) void syncDebtMirrorItem(item, item.parent);
+                            });
+                        }}
+                    >
+                        <option value="iOwe">I owe</option>
+                        <option value="owedToMe">Owed to me</option>
+                    </select>
+                </label>
+                <label>
+                    Counterparty
+                    <input
+                        type="text"
+                        list="transaction-counterparty-options"
+                        value={counterpartyName}
+                        oninput={(e) => selectCounterparty((e.target as HTMLInputElement).value)}
+                    />
+                    <datalist id="transaction-counterparty-options">
+                        {#each counterpartyOptions as actor (actor.id)}
+                            <option value={actor.name}></option>
+                        {/each}
+                    </datalist>
+                </label>
+            </div>
+        {/if}
     </ItemSheetComponent>
 
     {#if system.type !== "asset"}
@@ -67,7 +124,11 @@ $effect(() => {
                 options={creditorOptions}
                 placeholder={localize(CONFIG.SR3E.TRANSACTION.creditor)}
                 nomatchtext="No matching actor"
-                onselect={(id) => item.update({ "system.creditorId": id }, { render: false } as any)}
+                onselect={(id) => {
+                    void item.update({ "system.creditorId": id }, { render: false } as any).then(() => {
+                        if (item.parent instanceof Actor) void syncDebtMirrorItem(item, item.parent);
+                    });
+                }}
             />
         </ItemSheetComponent>
     {/if}

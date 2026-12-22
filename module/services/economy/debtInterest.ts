@@ -5,6 +5,7 @@ type TransactionLike = {
         amount: number;
         type: string;
         interestPerMonth?: number;
+        debtDirection?: string;
         lastInterestPeriod?: string;
     };
     update?: (data: Record<string, unknown>) => Promise<unknown>;
@@ -19,7 +20,7 @@ export function applyPendingInterest(
     period: string,
 ): { amount: number; lastInterestPeriod: string } | null {
     const { type, amount, interestPerMonth = 0, lastInterestPeriod = "" } = transaction.system;
-    if (type !== "debt" || interestPerMonth <= 0 || lastInterestPeriod === period) return null;
+    if (type !== "debt" || transaction.system.debtDirection === "owedToMe" || interestPerMonth <= 0 || lastInterestPeriod === period) return null;
 
     if (lastInterestPeriod === "") return { amount, lastInterestPeriod: period };
 

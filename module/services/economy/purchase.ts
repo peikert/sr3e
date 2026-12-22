@@ -69,6 +69,8 @@ export async function completePurchase(
                 amount: details.price,
                 originalAmount: details.price,
                 type: "debt",
+                debtDirection: "iOwe",
+                counterpartyName: "",
                 recurrent: false,
                 isCreditStick: false,
                 creditorId: details.creditorId ?? "",

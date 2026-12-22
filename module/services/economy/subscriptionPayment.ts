@@ -55,6 +55,8 @@ export async function defaultOnSubscription(
             amount: transaction.system.amount,
             originalAmount: transaction.system.amount,
             type: "debt",
+            debtDirection: "iOwe",
+            counterpartyName: "",
             recurrent: false,
             isCreditStick: false,
             creditorId: transaction.system.creditorId ?? "",

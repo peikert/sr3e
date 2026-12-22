@@ -15,7 +15,24 @@ describe("ratRaceEconomy", () => {
          income: 4_000,
          debts: 10_000,
          expenses: 1_500,
+         receivables: 0,
          netWorth: 17_500,
+      });
+   });
+
+   it("separates debts owed to me from debts I owe", () => {
+      const rows = transactionRows([
+         tx("I owe Mudlark", "debt", 10_000, { debtDirection: "iOwe" }),
+         tx("Data Deaom owes me", "debt", 50_000, { debtDirection: "owedToMe", counterpartyName: "Data Deaom" }),
+      ]);
+
+      expect(economyTotals(rows)).toEqual({
+         assets: 0,
+         income: 0,
+         debts: 10_000,
+         expenses: 0,
+         receivables: 50_000,
+         netWorth: 40_000,
       });
    });
 

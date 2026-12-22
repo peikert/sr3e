@@ -24,6 +24,14 @@ export default class TransactionModel extends foundry.abstract.TypeDataModel<
         required: false,
         initial: "",
       }),
+      counterpartyName: new StringField({
+        required: false,
+        initial: "",
+      }),
+      debtDirection: new StringField({
+        required: false,
+        initial: "iOwe",
+      }),
       interestPerMonth: new NumberField({
         required: true,
         initial: 0.0,
@@ -58,6 +66,8 @@ type TransactionSchema = {
   isCreditStick: BooleanField;
   type: StringField;
   creditorId: StringField;
+  counterpartyName: StringField;
+  debtDirection: StringField;
   interestPerMonth: NumberField;
   journalId: StringField;
   paidThroughPeriod: StringField;
