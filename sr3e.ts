@@ -65,7 +65,11 @@ import { registerSellerMutationRelay } from "./module/services/economy/sellerMut
 import { registerLootService } from "./module/services/loot/lootService";
 import { registerLootUI } from "./module/services/loot/lootUI";
 import { registerDebtRepaymentRelay } from "./module/services/economy/debtRepaymentRelay";
+import { registerPaymentRelay } from "./module/services/economy/paymentRelay";
+import { registerDebtMirrorRelay } from "./module/services/economy/debtMirrorRelay";
+import { registerCreditStickLootRelay } from "./module/services/economy/creditStickLootRelay";
 import { registerWindowFocusDimHook } from "./module/foundry/hooks/windowFocusDim";
+import { registerWindowMinimizeControls } from "./module/foundry/hooks/windowMinimizeControls";
 import { registerSustainedSpellCleanupHook } from "./module/services/spells/sustainedSpells";
 import { registerDebtInterestHook } from "./module/services/economy/debtInterest";
 import { registerDocumentTypeIconHooks } from "./module/foundry/documentTypeIcons";
@@ -88,6 +92,8 @@ import { registerCombatTrackerMenuHook } from "./module/foundry/hooks/combatTrac
 import { registerCombatTurnBannerHook } from "./module/foundry/hooks/combatTurnBanner";
 import { registerCombatMovementHooks } from "./module/foundry/hooks/combatMovement";
 import { registerWeaponMacroAPI } from "./module/services/combat/procedures/weaponMacro";
+import { registerComposer } from "./module/services/combat/procedures/composerService.svelte";
+import { StandaloneRollComposerApp } from "./module/sheets/actors/StandaloneRollComposerApp";
 import {
    migrateActorSkillsToCatalog,
    registerSkillCatalogHooks,
@@ -156,6 +162,8 @@ function registerDocumentTypes(registrations: SR3EDocumentRegistration[]): void 
 
 async function registerHooks(): Promise<void> {
    console.log("SR3E | Registering system hooks");
+   registerComposer((setup, actor) => { StandaloneRollComposerApp.open(actor, setup); });
+   registerWindowMinimizeControls();
    registerSkillCatalogHooks();
    registerSkillCatalogDirectoryButton();
    registerMatrixHostManagerDirectoryButton();
@@ -414,6 +422,9 @@ async function registerHooks(): Promise<void> {
       registerSellerMutationRelay();
       registerLootService();
       registerDebtRepaymentRelay();
+      registerPaymentRelay();
+      registerDebtMirrorRelay();
+      registerCreditStickLootRelay();
       registerCombatTurnHook();
       registerPoolRefreshHook();
       registerWindowFocusDimHook();

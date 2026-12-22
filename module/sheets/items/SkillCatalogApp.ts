@@ -1,24 +1,24 @@
 import { mount, unmount } from "svelte";
 import SkillCatalogContent from "../../ui/items/SkillCatalogApp.svelte";
 import { escapeHtml } from "../../services/utilities";
-import { exportSkillCatalogTsv, importSkillRows, parseSkillsTsv } from "../../services/skills/skillCatalogTsv";
+import { exportSkillCatalogMarkdown, importSkillRows, parseSkillMarkdown, parseSkillsTsv } from "../../services/skills/skillCatalogTsv";
 
-function exportTsv(): void {
-    const blob = new Blob([exportSkillCatalogTsv()], { type: "text/tab-separated-values;charset=utf-8" });
+function exportMarkdown(): void {
+    const blob = new Blob([exportSkillCatalogMarkdown()], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "sr3e-skill-catalog.tsv";
+    link.download = "sr3e-skill-catalog.md";
     link.click();
     URL.revokeObjectURL(url);
 }
 
 async function importTsvText(text: string): Promise<boolean> {
-    const { rows, errors } = parseSkillsTsv(text);
+    const { rows, errors } = /^\s*\|/m.test(text) ? parseSkillMarkdown(text) : parseSkillsTsv(text);
     if (errors.length > 0) {
         const list = errors.slice(0, 15).map((error) => `<li>${escapeHtml(error)}</li>`).join("");
         const proceed = rows.length > 0 && await foundry.applications.api.DialogV2.confirm({
-            window: { title: "TSV import problems" },
+            window: { title: "Skill import problems" },
             content: `<p>${errors.length} line(s) are invalid and will be skipped:</p><ul>${list}</ul><p>Import the ${rows.length} valid line(s)?</p>`,
             yes: { label: "Import" },
             no: { label: "Cancel" },
@@ -89,14 +89,14 @@ export class SkillCatalogApp extends foundry.applications.api.ApplicationV2 {
             button.addEventListener("click", handler);
             return button;
         };
-        header.insertBefore(make("fa-file-export", "Export TSV", () => exportTsv()), anchor);
-        header.insertBefore(make("fa-file-import", "Import TSV", () => void this.#pickAndImport()), anchor);
+        header.insertBefore(make("fa-file-export", "Export Markdown", () => exportMarkdown()), anchor);
+        header.insertBefore(make("fa-file-import", "Import TSV or Markdown", () => void this.#pickAndImport()), anchor);
     }
 
     async #pickAndImport(): Promise<void> {
         const input = document.createElement("input");
         input.type = "file";
-        input.accept = ".tsv,.txt,text/tab-separated-values";
+        input.accept = ".tsv,.txt,.md,text/tab-separated-values,text/markdown";
         input.addEventListener("change", async () => {
             const file = input.files?.[0];
             if (!file) return;

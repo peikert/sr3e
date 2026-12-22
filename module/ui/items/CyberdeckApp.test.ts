@@ -24,10 +24,11 @@ class TestDeck {
     id = "deck";
     name = "Deck";
     img = "deck.webp";
-    system = { personaImage: "", persona: {}, stats: {}, memory: {} };
+    system = { personaImage: "", personaName: "", persona: {}, stats: {}, memory: {} };
     constructor(public parent: TestActor) {}
     update = vi.fn(async (changes: Record<string, string>) => {
         this.system.personaImage = changes["system.personaImage"] ?? "";
+        this.system.personaName = changes["system.personaName"] ?? this.system.personaName;
         itemUpdated(this);
     });
 }
@@ -53,6 +54,22 @@ afterEach(() => {
 });
 
 describe("Cyberdeck persona", () => {
+    it("saves the persona name", async () => {
+        const item = new TestDeck(new TestActor());
+        render(CyberdeckApp, { props: { item: item as never } });
+
+        const personaName = screen.getAllByRole("textbox").find((input) =>
+            (input as HTMLInputElement).value === ""
+        );
+        expect(personaName).toBeTruthy();
+        await fireEvent.change(personaName!, { target: { value: "Ghost" } });
+
+        expect(item.update).toHaveBeenCalledWith(
+            expect.objectContaining({ "system.personaName": "Ghost" }),
+            { render: false }
+        );
+    });
+
     it("saves and displays the persona image and creates a token for the owning character", async () => {
         const actor = new TestActor();
         const item = new TestDeck(actor);

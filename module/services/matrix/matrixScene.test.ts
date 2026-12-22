@@ -44,10 +44,10 @@ describe("Matrix scene tokens", () => {
     it("places a deck's independent persona without a host and leaves it alone on host changes", async () => {
         const scene = fixture();
         const actor = { id: "actor", name: "Decker", img: "actor.webp", isToken: false };
-        const deck = { id: "deck", type: "cyberdeck", parent: actor, system: { personaImage: "persona.webp" } };
+        const deck = { id: "deck", type: "cyberdeck", parent: actor, system: { personaImage: "persona.webp", personaName: "Ghost" } };
         await placeFreeMatrixPersona(actor as never, deck as never);
         expect(scene.createEmbeddedDocuments).toHaveBeenCalledWith("Token", [expect.objectContaining({
-            name: "Decker", actorId: "actor", actorLink: true, x: 500, y: 400,
+            name: "Ghost", actorId: "actor", actorLink: true, x: 500, y: 400,
             texture: { src: "persona.webp" },
             flags: { sr3e: { matrixFreePersonaToken: { actorId: "actor", deckId: "deck" } } },
         })]);
@@ -63,6 +63,7 @@ describe("Matrix scene tokens", () => {
         const deck = { id: "deck", type: "cyberdeck", parent: actor, system: { personaImage: "" } };
         await placeFreeMatrixPersona(actor as never, deck as never);
         expect(scene.createEmbeddedDocuments).toHaveBeenCalledWith("Token", [expect.objectContaining({
+            name: "Decker",
             texture: { src: "actor.webp" },
         })]);
         actor.isToken = true;

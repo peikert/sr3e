@@ -9,6 +9,7 @@ import Commodity from "../common-components/Commodity.svelte";
 import Portability from "../common-components/Portability.svelte";
 import JournalViewer from "../common-components/JournalViewer.svelte";
 import LabeledNumberInput from "./LabeledNumberInput.svelte";
+import LabeledTextInput from "./LabeledTextInput.svelte";
 import {
     computeDetectionFactor,
     cyberdeckMetricUpdates,
@@ -135,6 +136,14 @@ async function createPersonaToken(): Promise<void> {
             {#if item.parent instanceof Actor}
                 <button type="button" onclick={() => void createPersonaToken()}>{localize("sr3e.cyberdeck.personaTokenCreate")}</button>
             {/if}
+        </div>
+        <div class="stat-grid two-column">
+            <LabeledTextInput
+                key="personaName"
+                label={localize("sr3e.cyberdeck.personaName")}
+                value={typeof system.personaName === "string" ? system.personaName : ""}
+                onUpdate={(value) => void update("system.personaName", value)}
+            />
         </div>
         <div class="stat-grid two-column">
             {#each personaKeys as key}

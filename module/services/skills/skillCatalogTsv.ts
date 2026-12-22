@@ -11,6 +11,7 @@ export const SKILL_TSV_COLUMNS = [
     "dicePool",
     "description",
     "specializations",
+    "SkillGroup",
 ] as const;
 
 export const SKILL_TSV_ATTRIBUTES = [
@@ -28,8 +29,10 @@ export type SkillTsvRow = {
     type: SkillCategory;
     attribute: string;
     dicePool: string;
-    description: string;
+    description?: string;
     specializations: string[];
+    skillGroup?: string;
+    mergeSpecializations?: boolean;
 };
 
 export type SkillTsvParseResult = {
@@ -53,8 +56,9 @@ export function skillsToTsv(rows: SkillTsvRow[]): string {
             row.type,
             row.attribute,
             row.dicePool,
-            row.description,
+            row.description ?? "",
             row.specializations.join(SPECIALIZATION_SEPARATOR),
+            row.skillGroup ?? "",
         ].map(escapeCell).join("\t"));
     }
     return `${lines.join("\n")}\n`;
@@ -78,9 +82,28 @@ export function exportSkillCatalogTsv(): string {
             dicePool: type === "active" ? sub.associatedDicePool ?? "" : "",
             description: system.description ?? "",
             specializations: [...(system.specializationOptions ?? [])],
+            skillGroup: type === "active" ? sub.skillGroup ?? "" : "",
         };
     }).sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
     return skillsToTsv(rows);
+}
+
+export function exportSkillCatalogMarkdown(): string {
+    const { rows } = parseSkillsTsv(exportSkillCatalogTsv());
+    const includeDescription = rows.some(row => row.description);
+    const header = ["Name", "Attribute", "Type", "Dice Pool", "Specialization", "SkillGroup"];
+    if (includeDescription) header.push("Description");
+    const escape = (value: string) => value.replace(/\|/g, "\\|").replace(/\r?\n/g, "\\n");
+    const table = [
+        `| ${header.join(" | ")} |`,
+        `| ${header.map(() => "---").join(" | ")} |`,
+        ...rows.map(row => {
+            const values = [row.name, row.attribute, row.type, row.dicePool, row.specializations.join(", "), row.skillGroup ?? ""];
+            if (includeDescription) values.push(row.description ?? "");
+            return `| ${values.map(escape).join(" | ")} |`;
+        }),
+    ];
+    return `${table.join("\n")}\n`;
 }
 
 export async function importSkillRows(rows: SkillTsvRow[]): Promise<SkillTsvImportSummary> {
@@ -94,15 +117,21 @@ export async function importSkillRows(rows: SkillTsvRow[]): Promise<SkillTsvImpo
             const system = entry.system as Record<string, any>;
             const sub = system[`${row.type}Skill`] ?? {};
             const changes: Record<string, unknown> = {};
-            if ((system.description ?? "") !== row.description) changes["system.description"] = row.description;
-            if (JSON.stringify(system.specializationOptions ?? []) !== JSON.stringify(row.specializations)) {
-                changes["system.specializationOptions"] = row.specializations;
+            if (row.description !== undefined && (system.description ?? "") !== row.description) changes["system.description"] = row.description;
+            const specializations = row.mergeSpecializations
+                ? [...new Set([...(system.specializationOptions ?? []), ...row.specializations])]
+                : row.specializations;
+            if (JSON.stringify(system.specializationOptions ?? []) !== JSON.stringify(specializations)) {
+                changes["system.specializationOptions"] = specializations;
             }
             if (row.attribute && (sub.linkedAttribute ?? "") !== row.attribute) {
                 changes[`system.${row.type}Skill.linkedAttribute`] = row.attribute;
             }
             if (row.type === "active" && (sub.associatedDicePool ?? "") !== row.dicePool) {
                 changes["system.activeSkill.associatedDicePool"] = row.dicePool;
+            }
+            if (row.type === "active" && row.skillGroup !== undefined && (sub.skillGroup ?? "") !== row.skillGroup) {
+                changes["system.activeSkill.skillGroup"] = row.skillGroup;
             }
             if (Object.keys(changes).length > 0) await entry.update(changes);
             if (!existing) summary.created++;
@@ -115,20 +144,20 @@ export async function importSkillRows(rows: SkillTsvRow[]): Promise<SkillTsvImpo
     return summary;
 }
 
-export function parseSkillsTsv(text: string): SkillTsvParseResult {
+export function parseSkillsTsv(text: string, mergeDuplicates = false): SkillTsvParseResult {
     const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter((line) => line.trim() !== "");
     const errors: string[] = [];
     const rows: SkillTsvRow[] = [];
     if (lines.length === 0) return { rows, errors: ["The file is empty."] };
 
     const header = (lines[0] ?? "").split("\t").map((cell) => cell.trim());
-    const indexOf = (column: string): number => header.indexOf(column);
+    const indexOf = (column: string): number => header.findIndex((value) => value.toLowerCase() === column.toLowerCase());
     const missing = ["name", "type"].filter((column) => indexOf(column) === -1);
     if (missing.length > 0) {
         return { rows, errors: [`Missing required column(s): ${missing.join(", ")}.`] };
     }
 
-    const seen = new Set<string>();
+    const seen = new Map<string, SkillTsvRow>();
     lines.slice(1).forEach((line, lineIndex) => {
         const lineNumber = lineIndex + 2;
         const cells = line.split("\t");
@@ -152,25 +181,67 @@ export function parseSkillsTsv(text: string): SkillTsvParseResult {
         }
 
         const key = `${type}:${name.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")}`;
-        if (seen.has(key)) {
+        const previous = seen.get(key);
+        if (previous && !mergeDuplicates) {
             return void errors.push(`Line ${lineNumber} (${name}): duplicate of an earlier line.`);
         }
-        seen.add(key);
 
         const specializations = cell("specializations")
             .split(SPECIALIZATION_SEPARATOR)
             .map((entry) => entry.trim())
             .filter(Boolean);
 
-        rows.push({
+        const row: SkillTsvRow = {
             name,
             type,
             attribute,
             dicePool: type === "active" ? dicePool : "",
             description: cell("description"),
             specializations: [...new Set(specializations)],
-        });
+            ...(indexOf("SkillGroup") !== -1 ? { skillGroup: type === "active" ? cell("SkillGroup") : "" } : {}),
+        };
+        if (previous) {
+            if (previous.attribute !== row.attribute || previous.dicePool !== row.dicePool || previous.skillGroup !== row.skillGroup) {
+                return void errors.push(`Line ${lineNumber} (${name}): conflicting duplicate.`);
+            }
+            previous.specializations = [...new Set([...previous.specializations, ...row.specializations])];
+        } else {
+            seen.set(key, row);
+            rows.push(row);
+        }
     });
 
     return { rows, errors };
+}
+
+export function parseSkillMarkdown(text: string): SkillTsvParseResult {
+    const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+    const headerIndex = lines.findIndex((line, index) =>
+        line.trim().startsWith("|")
+        && /^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/.test(lines[index + 1] ?? "")
+        && line.toLowerCase().includes("name")
+        && line.toLowerCase().includes("type"));
+    if (headerIndex < 0) return { rows: [], errors: ["No skill table found."] };
+    const cells = (line: string) => line.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map(cell => cell.trim().replace(/\\\|/g, "|"));
+    const header = cells(lines[headerIndex] ?? "").map(cell => cell.toLowerCase().replace(/\s+/g, ""));
+    const columns = ["name", "type", "attribute", "dicepool", "specialization", "skillgroup", "description"];
+    const indexes = columns.map(column => header.indexOf(column));
+    if ((indexes[0] ?? -1) < 0 || (indexes[1] ?? -1) < 0) return { rows: [], errors: ["Missing required columns: Name and Type."] };
+    const tsv = ["name\ttype\tattribute\tdicePool\tspecializations\tSkillGroup\tdescription"];
+    for (const line of lines.slice(headerIndex + 2)) {
+        if (!line.trim().startsWith("|")) break;
+        const fields = cells(line);
+        if (fields.every(field => !field)) continue;
+        tsv.push(indexes.map((index, i) => {
+            const value = index < 0 ? "" : fields[index] ?? "";
+            return (i === 4 ? value.split(",").map(entry => entry.trim()).filter(Boolean).join("|") : value).replace(/\t/g, " ");
+        }).join("\t"));
+    }
+    const result = parseSkillsTsv(tsv.join("\n"), true);
+    for (const row of result.rows) {
+        if ((indexes[6] ?? -1) < 0) delete row.description;
+        row.mergeSpecializations = true;
+        if ((indexes[5] ?? -1) < 0) delete row.skillGroup;
+    }
+    return result;
 }

@@ -1,12 +1,13 @@
 <script lang="ts">
 import { onDestroy, untrack } from "svelte";
 import { localize } from "../../../services/utilities";
-import { getComposerState, toggleComposerProgramModifier } from "../../../services/combat/procedures/composerService.svelte";
+import { composerActorKey, getComposerState, toggleComposerProgramModifier } from "../../../services/combat/procedures/composerService.svelte";
 import { programTargetNumberModifier } from "../../../services/matrix/programModifier";
 import { matrixUtilityMetadata } from "../../../services/matrix/matrixUtilityMetadata";
 
 const p = $props<{ actor: any; program: any }>();
-const composerState = untrack(() => getComposerState(p.actor.id));
+const actorKey = untrack(() => composerActorKey(p.actor));
+const composerState = getComposerState(actorKey);
 
 // Foundry mutates the Item document in place on update — the `program`
 // prop's object reference never changes, so a $derived reading
@@ -35,7 +36,7 @@ const isSelected = $derived(composerState.programModifiers.some((m) => m.id === 
 
 function onModifierClick(): void {
     if (!composerState.isOpen) return;
-    toggleComposerProgramModifier(p.actor.id, { id: modifierId, name: programName, value: tnModifier });
+    toggleComposerProgramModifier(actorKey, { id: modifierId, name: programName, value: tnModifier });
 }
 
 function openSheet(): void {

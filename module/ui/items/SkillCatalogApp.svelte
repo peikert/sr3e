@@ -78,13 +78,14 @@ type Draft = {
    type: SkillCategory;
    attribute: string;
    dicePool: string;
+   skillGroup: string;
    description: string;
    specializations: string[];
    specInput: string;
 };
 
 function emptyDraft(): Draft {
-   return { name: "", type: activeTab, attribute: "intelligence", dicePool: "", description: "", specializations: [], specInput: "" };
+   return { name: "", type: activeTab, attribute: "intelligence", dicePool: "", skillGroup: "", description: "", specializations: [], specInput: "" };
 }
 
 let draft = $state<Draft | null>(null);
@@ -115,6 +116,7 @@ async function saveDraft(): Promise<void> {
       type: draft.type,
       attribute: draft.attribute,
       dicePool: draft.type === "active" ? draft.dicePool : "",
+      skillGroup: draft.type === "active" ? draft.skillGroup.trim() : "",
       description: draft.description,
       specializations: draft.specializations,
    }]);
@@ -205,6 +207,7 @@ async function deleteEntry(item: Item): Promise<void> {
                <th scope="col">Type</th>
                <th scope="col">Attribute</th>
                <th scope="col">Dice pool</th>
+               <th scope="col">Skill group</th>
                <th scope="col">Description</th>
                <th scope="col">Specialization options</th>
                <th scope="col">Actions</th>
@@ -237,6 +240,13 @@ async function deleteEntry(item: Item): Promise<void> {
                               <option value={pool}>{poolLabel(pool)}</option>
                            {/each}
                         </select>
+                     {:else}
+                        —
+                     {/if}
+                  </td>
+                  <td>
+                     {#if draft!.type === "active"}
+                        <input aria-label="Skill group" bind:value={draft!.skillGroup} />
                      {:else}
                         —
                      {/if}
@@ -317,6 +327,14 @@ async function deleteEntry(item: Item): Promise<void> {
                      {/if}
                   </td>
                   <td>
+                     {#if category === "active"}
+                        <input aria-label="Skill group" value={valueAt(item, "activeSkill.skillGroup")}
+                           onchange={(event) => void save(item, "activeSkill.skillGroup", event.currentTarget.value.trim())} />
+                     {:else}
+                        —
+                     {/if}
+                  </td>
+                  <td>
                      <textarea
                         aria-label="Description"
                         value={(item.system as Record<string, any>).description ?? ""}
@@ -353,7 +371,7 @@ async function deleteEntry(item: Item): Promise<void> {
                   </td>
                </tr>
             {:else}
-               <tr><td colspan="7">No skill definitions yet.</td></tr>
+               <tr><td colspan="8">No skill definitions yet.</td></tr>
             {/each}
             {/key}
          </tbody>

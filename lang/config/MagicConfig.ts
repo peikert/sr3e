@@ -2,6 +2,8 @@ export const MAGIC_KEYS = [
   "magician", "archetype", "priority", "magicianType",
   "tradition", "drainResistanceAttribute", "canAstrallyProject", "totem", "shamannote", "aspect",
   "spellPoints", "powerPoints",
+  "selection", "unawakened", "editMagic", "removeConfirm", "saveError",
+  "spellModifiers", "category", "bonusDice", "targetModifier",
 ] as const;
 
 export const SPELL_KEYS = [

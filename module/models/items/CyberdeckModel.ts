@@ -11,6 +11,7 @@ type CyberdeckSchema = {
     sensor: NumberField;
   }>;
   personaImage: StringField;
+  personaName: StringField;
   sleazeRating: NumberField;
   essenceCost: NumberField;
   stats: SchemaField<{
@@ -51,6 +52,7 @@ export default class CyberdeckModel extends foundry.abstract.TypeDataModel<Cyber
         sensor: ratingField(0),
       }),
       personaImage: new StringField({ required: true, initial: "" }),
+      personaName: new StringField({ required: true, initial: "" }),
       sleazeRating: ratingField(0),
       essenceCost: new NumberField({ required: true, initial: 0 }),
       stats: new SchemaField({

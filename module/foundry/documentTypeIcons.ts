@@ -7,6 +7,7 @@ type DocumentIconKey = `${DocumentIconName}:${string}`;
 type TypedDocumentSource = {
 	type?: string;
 	img?: string;
+	flags?: Record<string, Record<string, unknown>>;
 	system?: Record<string, unknown>;
 	updateSource?: (changes: { img: string }) => void;
 };

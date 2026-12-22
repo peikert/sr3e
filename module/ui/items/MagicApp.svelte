@@ -30,6 +30,9 @@ let name = $state(item.name as string);
 let archetype    = $state(awakened.archetype as string);
 let magicianType = $state(magicianData.magicianType as string);
 let tradition    = $state(magicianData.tradition as string);
+type SpellModifier = { category: string; dice: number; targetNumber: number };
+let spellModifiers = $state<SpellModifier[]>([...(system.magicianData.spellModifiers ?? [])]);
+let savingModifiers = $state(false);
 
 const isMagician = $derived(archetype === "magician");
 const isAspected = $derived(isMagician && magicianType === "aspectedmage");
@@ -53,6 +56,34 @@ function onMagicianTypeChange(val: string) {
 function onTraditionChange(val: string) {
     tradition = val;
     (item as any).update({ "system.magicianData.tradition": val }, { render: false });
+}
+
+async function updateSpellModifier(category: string, field: "dice" | "targetNumber", event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    if (savingModifiers) return;
+    if (!input.checkValidity() || !Number.isSafeInteger(input.valueAsNumber)) {
+        input.reportValidity();
+        return;
+    }
+    const existing = spellModifiers.find((modifier) => modifier.category === category);
+    const next = {
+        category,
+        dice: existing?.dice ?? 0,
+        targetNumber: existing?.targetNumber ?? 0,
+        [field]: input.valueAsNumber,
+    };
+    const updated = [...spellModifiers.filter((modifier) => modifier.category !== category), next];
+    savingModifiers = true;
+    try {
+        await item.update({ "system.magicianData.spellModifiers": updated }, { render: false });
+        spellModifiers = updated;
+    } catch (error) {
+        console.error("SR3E | Could not update spell modifiers", error);
+        ui.notifications.error(localize(CONFIG.SR3E.MAGIC.saveError));
+        input.value = String(existing?.[field] ?? 0);
+    } finally {
+        savingModifiers = false;
+    }
 }
 </script>
 
@@ -96,6 +127,30 @@ function onTraditionChange(val: string) {
     <ItemSheetComponent>
         <LabeledTextInput {item} key="totem" label={localize(CONFIG.SR3E.MAGIC.totem)} value={magicianData.totem} path="system.magicianData" placeholder={localize(CONFIG.SR3E.MAGIC.shamannote)} disabled={!isShamanic} />
     </ItemSheetComponent>
+
+    {#if isMagician}
+        <ItemSheetComponent>
+            <h3>{localize(CONFIG.SR3E.MAGIC.spellModifiers)}</h3>
+            {#each Object.entries(CONFIG.SR3E.SPELL_CATEGORIES) as [category, token]}
+                {@const modifier = spellModifiers.find((entry) => entry.category === category)}
+                <div class="adeptpower-list-row">
+                    <span>{localize(token)}</span>
+                    <label>
+                        {localize(CONFIG.SR3E.MAGIC.bonusDice)}
+                        <input type="number" step="1" required disabled={savingModifiers} value={modifier?.dice ?? 0}
+                            aria-label={`${localize(token)}: ${localize(CONFIG.SR3E.MAGIC.bonusDice)}`}
+                            onchange={(event) => void updateSpellModifier(category, "dice", event)} />
+                    </label>
+                    <label>
+                        {localize(CONFIG.SR3E.MAGIC.targetModifier)}
+                        <input type="number" step="1" required disabled={savingModifiers} value={modifier?.targetNumber ?? 0}
+                            aria-label={`${localize(token)}: ${localize(CONFIG.SR3E.MAGIC.targetModifier)}`}
+                            onchange={(event) => void updateSpellModifier(category, "targetNumber", event)} />
+                    </label>
+                </div>
+            {/each}
+        </ItemSheetComponent>
+    {/if}
 
     <JournalViewer document={item} />
 </ItemSheetWrapper>

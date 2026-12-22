@@ -40,6 +40,11 @@ export default class MagicModel extends foundry.abstract.TypeDataModel<MagicSche
           required: false,
           initial: 0,
         }),
+        spellModifiers: new ArrayField(new SchemaField({
+          category: new StringField({ required: true, initial: "" }),
+          dice: new NumberField({ required: true, initial: 0, integer: true }),
+          targetNumber: new NumberField({ required: true, initial: 0, integer: true }),
+        }), { initial: [] }),
       }),
       adeptData: new SchemaField({
         powerPoints: new NumberField({
@@ -64,6 +69,11 @@ type MagicianDataSchema = {
   canAstrallyProject: BooleanField;
   totem: StringField;
   spellPoints: NumberField;
+  spellModifiers: ArrayField<SchemaField<{
+    category: StringField;
+    dice: NumberField;
+    targetNumber: NumberField;
+  }>>;
 };
 
 type AdeptDataSchema = {

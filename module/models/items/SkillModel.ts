@@ -41,6 +41,10 @@ export default class SkillModel extends foundry.abstract.TypeDataModel<SkillSche
           required: true,
           initial: "",
         }),
+        skillGroup: new StringField({
+          required: true,
+          initial: "",
+        }),
         specializations: specializations(),
       }),
       knowledgeSkill: new SchemaField({
@@ -100,6 +104,7 @@ type ActiveSkillSchema = {
   value: NumberField;
   linkedAttribute: StringField;
   associatedDicePool: StringField;
+  skillGroup: StringField;
   specializations: SkillSpecializationsField;
 };
 

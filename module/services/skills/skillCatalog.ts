@@ -228,6 +228,7 @@ function skillDefinitionChanges(catalog: Item): Record<string, unknown> {
     changes[`system.${category}Skill.linkedAttribute`] = subData.linkedAttribute ?? "";
     if (category === "active") {
         changes["system.activeSkill.associatedDicePool"] = subData.associatedDicePool ?? "";
+        changes["system.activeSkill.skillGroup"] = subData.skillGroup ?? "";
     }
     return changes;
 }
@@ -283,6 +284,9 @@ export async function migrateActorSkillsToCatalog(): Promise<void> {
             }
             await skill.update({
                 [`flags.sr3e.${SKILL_CATALOG_FLAG}.uuid`]: definition.uuid,
+                ...(skillType(definition) === "active"
+                    ? { "system.activeSkill.skillGroup": skillSubData(definition).skillGroup ?? "" }
+                    : {}),
             });
         }
     }

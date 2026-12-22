@@ -7,7 +7,6 @@ import CyberdeckConsole from "./CyberdeckConsole.svelte";
 const mocks = vi.hoisted(() => ({
     buildSkillSetup: vi.fn(),
     openComposer: vi.fn(),
-    hasComposerForActor: vi.fn(() => true),
 }));
 vi.mock("../../services/combat/procedures/simpleSetups", () => ({
     buildSkillSetup: mocks.buildSkillSetup,
@@ -15,7 +14,6 @@ vi.mock("../../services/combat/procedures/simpleSetups", () => ({
 }));
 vi.mock("../../services/combat/procedures/composerService.svelte", () => ({
     openComposer: mocks.openComposer,
-    hasComposerForActor: mocks.hasComposerForActor,
 }));
 
 const listeners = new Map<string, (item: any) => void>();
@@ -152,7 +150,7 @@ describe("CyberdeckConsole", () => {
             initialPoolKey: "hacking", actionCost: "simple", defenseHint: null,
             rollState: { modifiers: [{ id: "program-program", name: "Utility", value: -3 }] },
         }), actor);
-        expect(actor.sheet.bringToTop).toHaveBeenCalledOnce();
+        expect(actor.sheet.bringToTop).not.toHaveBeenCalled();
     });
 
     it("remembers a character's skill and specialization by name across reopening and reordering", async () => {
@@ -291,14 +289,14 @@ describe("CyberdeckConsole", () => {
         expect(mocks.openComposer).not.toHaveBeenCalled();
     });
 
-    it("opens the actor sheet and asks for a retry when its composer is unavailable", async () => {
+    it("starts a test without opening the actor sheet", async () => {
         const { actor, deck } = fixture();
-        mocks.hasComposerForActor.mockReturnValueOnce(false);
+        mocks.buildSkillSetup.mockReturnValue({ rollState: { modifiers: [] }, defenseHint: {} });
         render(CyberdeckConsole, { props: { actor: actor as never, deck: deck as never } });
+        await fireEvent.change(screen.getByLabelText("sr3e.deckConsole.skill"), { target: { value: "skill" } });
         await fireEvent.click(screen.getByText("sr3e.deckConsole.roll"));
-        expect(warn).toHaveBeenCalledWith("sr3e.deckConsole.openActorSheet");
-        expect(actor.sheet.render).toHaveBeenCalledWith(true);
-        expect(mocks.openComposer).not.toHaveBeenCalled();
+        expect(actor.sheet.render).not.toHaveBeenCalled();
+        expect(mocks.openComposer).toHaveBeenCalledWith(expect.anything(), actor);
     });
 
     it("lists only reachable hosts and submits a request without changing the current host", async () => {

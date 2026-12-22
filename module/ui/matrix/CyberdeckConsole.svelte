@@ -5,7 +5,7 @@ import { deckMemoryUsage, memoryAdmission, programSize, type DeckProgram } from 
 import { MATRIX_OPERATION_TARGETS, MATRIX_OPERATIONS, matrixOperationsForTarget, type MatrixOperationTarget } from "../../services/matrix/deckOperations";
 import { MATRIX_SUBSYSTEMS, type MatrixSubsystem } from "../../services/matrix/matrixTypes";
 import { buildCyberdeckStatSetup, buildSkillSetup } from "../../services/combat/procedures/simpleSetups";
-import { hasComposerForActor, openComposer } from "../../services/combat/procedures/composerService.svelte";
+import { openComposer } from "../../services/combat/procedures/composerService.svelte";
 import { totalNumber } from "../../models/common/modifiableNumber";
 import { programTargetNumberModifier } from "../../services/matrix/programModifier";
 import { matrixUtilityMetadata } from "../../services/matrix/matrixUtilityMetadata";
@@ -242,17 +242,11 @@ function toggleLoaded(program: Item): void {
 
 function canOpenComposer(): boolean {
     if (!system.jackedIn) { ui.notifications.warn(text("jackInFirst")); return false; }
-    if (!hasComposerForActor(p.actor.id)) {
-        ui.notifications.warn(text("openActorSheet"));
-        p.actor.sheet?.render(true);
-        return false;
-    }
     return true;
 }
 
 function showComposer(setup: Parameters<typeof openComposer>[0]): void {
     openComposer(setup, p.actor);
-    p.actor.sheet?.bringToTop();
 }
 
 function startPersona(stat: "bod" | "evasion" | "sensor" | "masking"): void {

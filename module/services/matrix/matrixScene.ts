@@ -70,9 +70,11 @@ export async function placeFreeMatrixPersona(actor: Actor, deck: Item): Promise<
     }
     const scene = canvas.scene as unknown as SceneLike;
     const { sceneX, sceneY, sceneWidth, sceneHeight } = scene.dimensions;
-    const image = (deck.system as { personaImage?: string }).personaImage?.trim() || actor.img;
+    const system = deck.system as { personaImage?: string; personaName?: string };
+    const image = system.personaImage?.trim() || actor.img;
+    const name = system.personaName?.trim() || actor.name;
     await scene.createEmbeddedDocuments("Token", [{
-        name: actor.name, actorId: actor.id, actorLink: true,
+        name, actorId: actor.id, actorLink: true,
         x: sceneX + Math.floor(sceneWidth / 2), y: sceneY + Math.floor(sceneHeight / 2),
         width: 1, height: 1, hidden: false,
         texture: { src: image },

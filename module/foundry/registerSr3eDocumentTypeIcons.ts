@@ -1,12 +1,27 @@
-import { typekeys } from "../../types/configuration-keys";
+import { hooks, typekeys } from "../../types/configuration-keys";
 import { AUGMENTATION_CATEGORY_ICONS } from "../services/augmentations/augmentationIcons";
 import { GADGET_TARGET_ICONS } from "../services/gadgets/gadgetIcons";
+import { CHEST_FLAG } from "../services/loot/lootService";
 import { registerDocumentTypeIcon, registerDocumentTypeIconRule } from "./documentTypeIcons";
 
 const svg = (fileName: string): string => `systems/sr3e/textures/svgrepo/${fileName}`;
+const png = (fileName: string): string => `systems/sr3e/textures/svgrepo/${fileName}`;
 
 export function registerSr3eDocumentTypeIcons(): void {
-	registerDocumentTypeIcon("Actor", typekeys.gamemasterscreen, svg("map-svgrepo-com.svg"));
+	registerDocumentTypeIcon("Actor", typekeys.gamemasterscreen, png("GM_tools.png"));
+	Hooks.once(hooks.ready, () => {
+		if ((game.user as { isGM?: boolean } | null)?.isGM !== true) return;
+		void migrateExistingGameMasterScreenIcons().catch(error => {
+			console.error("SR3E | Could not update existing Game Master's Screen icons", error);
+			ui.notifications.error("Could not update the Game Master's Screen icon. See the console for details.");
+		});
+	});
+	registerDocumentTypeIconRule(
+		"Actor",
+		typekeys.character,
+		source => Boolean(source.flags?.sr3e?.[CHEST_FLAG]),
+		png("loot_chest.png")
+	);
 	registerDocumentTypeIcon("Actor", typekeys.broadcaster, svg("media-signal-tower-svgrepo-com.svg"));
 	registerDocumentTypeIcon("Actor", typekeys.mechanical, svg("vehicle-speedometer-svgrepo-com.svg"));
 	registerDocumentTypeIconRule(
@@ -67,4 +82,13 @@ export function registerSr3eDocumentTypeIcons(): void {
 		source => source.system?.skillType === "language",
 		svg("language-svgrepo-com.svg")
 	);
+}
+
+async function migrateExistingGameMasterScreenIcons(): Promise<void> {
+	const oldIcon = svg("map-svgrepo-com.svg");
+	const newIcon = png("GM_tools.png");
+	const actors = (Array.from(game.actors ?? []) as Actor[]).filter(actor =>
+		actor.type === typekeys.gamemasterscreen && actor.img === oldIcon
+	);
+	await Promise.all(actors.map(actor => actor.update({ img: newIcon })));
 }

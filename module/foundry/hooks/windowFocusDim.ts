@@ -1,4 +1,5 @@
 const UNFOCUSED_CLASS = "sr3e-window-unfocused";
+const resizePointers = new Map<number, HTMLElement>();
 
 function getOpenWindows(): HTMLElement[] {
     return Array.from(document.querySelectorAll<HTMLElement>(".application"));
@@ -20,8 +21,31 @@ function reconcileSingleWindow(): void {
 }
 
 function handlePointerDown(event: PointerEvent): void {
-    const target = (event.target as HTMLElement).closest<HTMLElement>(".application");
-    if (target) focusWindow(target);
+    const target = event.target as HTMLElement;
+    const resizeHandle = target.closest<HTMLElement>(".application .window-resize-handle");
+    const application = target.closest<HTMLElement>(".application");
+
+    if (resizeHandle && application) {
+        if (event.button !== 0) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            return;
+        }
+        resizePointers.set(event.pointerId, application);
+    }
+
+    if (application) focusWindow(application);
+}
+
+function handleResizePointerUp(event: PointerEvent): void {
+    const application = resizePointers.get(event.pointerId);
+    if (!application) return;
+
+    resizePointers.delete(event.pointerId);
+    if (!application.isConnected || application.hasPointerCapture(event.pointerId)) return;
+
+    // Foundry captures resize movement on the corner handle but releases capture on the window.
+    application.setPointerCapture(event.pointerId);
 }
 
 function findApplicationIn(node: Node): HTMLElement | null {
@@ -44,6 +68,7 @@ function handleWindowListChange(mutations: MutationRecord[]): void {
 // every other open window gets desaturated via CSS.
 export function registerWindowFocusDimHook(): void {
     document.addEventListener("pointerdown", handlePointerDown, true);
+    document.addEventListener("pointerup", handleResizePointerUp, true);
     new MutationObserver(handleWindowListChange).observe(document.body, {
         childList: true,
         subtree: true,

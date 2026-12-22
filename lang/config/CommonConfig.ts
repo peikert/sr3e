@@ -3,7 +3,14 @@ export const COMMON_KEYS = [
   "average",
   "max",
   "commit",
-  "endTurn"
+  "endTurn",
+  "baseDice",
+  "linkedDefaultAttribute",
+  "defaultAttributeUnavailable",
+  "rollComposer",
+  "rollComposerOpenFailed",
+  "minimizeWindow",
+  "restoreWindow"
 ] as const;
 
 export const COMBAT_KEYS = [

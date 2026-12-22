@@ -6,6 +6,7 @@ import {
     hasSkillCatalogNameConflict,
     isSkillCatalogEntry,
     skillCatalogUuid,
+    synchronizeCatalogSkill,
 } from "./skillCatalog";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -83,6 +84,25 @@ describe("skill catalog matching", () => {
             flags: { sr3e: { skillCatalog: { uuid: "Item.catalog-id" } } },
         })).toBe("Item.catalog-id");
         expect(skillCatalogUuid({ flags: {} })).toBeNull();
+    });
+
+    it("synchronizes the group to linked actor skills without changing their ratings", async () => {
+        const catalog = definition({
+            activeSkill: { linkedAttribute: "charisma", associatedDicePool: "social", skillGroup: "group020" },
+        });
+        const update = vi.fn(async (_changes: Record<string, unknown>) => {});
+        const actorSkill = {
+            ...definition(),
+            parent: { id: "actor" },
+            flags: { sr3e: { skillCatalog: { uuid: "Item.catalog" } } },
+            update,
+        };
+        vi.stubGlobal("game", { actors: { contents: [{ items: { contents: [actorSkill] } }] } });
+
+        await synchronizeCatalogSkill(catalog as never);
+
+        expect(update).toHaveBeenCalledWith(expect.objectContaining({ "system.activeSkill.skillGroup": "group020" }));
+        expect(update.mock.calls[0]?.[0]).not.toHaveProperty("system.activeSkill.value");
     });
 
     it("deletes linked skills from every actor before deleting the catalog entry", async () => {
